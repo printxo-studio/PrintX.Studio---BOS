@@ -18,7 +18,7 @@ export async function POST(request: Request) {
 
     if (!user) {
       return NextResponse.json(
-        { error: 'Invalid email or password. Please verify your credentials.' },
+        { error: 'Invalid credentials or your account access is disabled.' },
         { status: 401 }
       );
     }
@@ -30,6 +30,11 @@ export async function POST(request: Request) {
         email: user.email,
         name: user.name,
         role: user.role,
+        allowedModules: user.allowedModules,
+        canEdit: user.canEdit,
+        canDelete: user.canDelete,
+        canViewFinancials: user.canViewFinancials,
+        authProvider: 'PASSWORD',
       },
       maxAgeDays
     );
@@ -41,6 +46,10 @@ export async function POST(request: Request) {
         name: user.name,
         email: user.email,
         role: user.role,
+        allowedModules: user.allowedModules,
+        canEdit: user.canEdit,
+        canDelete: user.canDelete,
+        canViewFinancials: user.canViewFinancials,
       },
     });
 

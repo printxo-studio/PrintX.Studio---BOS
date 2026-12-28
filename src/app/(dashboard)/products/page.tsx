@@ -15,12 +15,19 @@ import {
   Tag,
   Edit2,
   Trash2,
+  LayoutGrid,
+  List,
+  FolderOpen,
 } from 'lucide-react';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { KPICard } from '@/components/ui/KPICard';
 import { Modal } from '@/components/ui/Modal';
+import GlideSelect from '@/components/ui/GlideSelect';
+import HoldButton from '@/components/ui/HoldButton';
+import { FolderDeck, FolderGroup } from '@/components/ui/FolderDeck';
 import { formatCurrency } from '@/lib/calculations';
+import { DATE_RANGE_OPTIONS, matchesDateRange } from '@/lib/dateFilters';
 
 export default function ProductsCataloguePage() {
   const router = useRouter();
@@ -29,6 +36,10 @@ export default function ProductsCataloguePage() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editFormData, setEditFormData] = useState<any>({});
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [materialFilter, setMaterialFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [dateRange, setDateRange] = useState('ALL');
+  const [viewMode, setViewMode] = useState<'cards' | 'folder' | 'table'>('cards');
 
   const fetchProducts = async () => {
     setLoading(true);
@@ -55,10 +66,15 @@ export default function ProductsCataloguePage() {
       ? Math.round(products.reduce((sum, p) => sum + (p.estimatedMargin || 0), 0) / totalProducts)
       : 0;
 
-  const filteredProducts =
-    categoryFilter === 'ALL'
-      ? products
-      : products.filter((p) => p.category?.toLowerCase().includes(categoryFilter.toLowerCase()));
+  const materialsList = Array.from(new Set(products.map((p) => p.materialName).filter(Boolean))) as string[];
+
+  const filteredProducts = products.filter((p) => {
+    const matchCat = categoryFilter === 'ALL' || p.category?.toLowerCase().includes(categoryFilter.toLowerCase());
+    const matchMat = materialFilter === 'ALL' || (p.materialName || 'PLA') === materialFilter;
+    const matchStatus = statusFilter === 'ALL' || (p.status || 'ACTIVE') === statusFilter;
+    const matchDate = matchesDateRange(p.createdAt || p.updatedAt, dateRange);
+    return matchCat && matchMat && matchStatus && matchDate;
+  });
 
   const handleOpenEditProduct = (product: any) => {
     setEditFormData({
@@ -97,8 +113,7 @@ export default function ProductsCataloguePage() {
     }
   };
 
-  const handleDeleteProduct = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to delete product "${name}"? This action cannot be undone.`)) return;
+  const performDeleteProduct = async (id: string) => {
     try {
       const res = await fetch(`/api/products/${id}`, { method: 'DELETE' });
       if (res.ok) {
@@ -110,6 +125,11 @@ export default function ProductsCataloguePage() {
       console.error(err);
       alert('Error deleting product');
     }
+  };
+
+  const handleDeleteProduct = async (id: string, name: string) => {
+    if (!confirm(`Are you sure you want to delete product "${name}"? This action cannot be undone.`)) return;
+    await performDeleteProduct(id);
   };
 
   const columns: Column<any>[] = [
@@ -236,14 +256,16 @@ export default function ProductsCataloguePage() {
           >
             <Edit2 size={13} />
           </button>
-          <button
-            onClick={() => handleDeleteProduct(item.id, item.name)}
-            className="btn btn-secondary btn-sm"
-            style={{ padding: '4px 6px', color: 'var(--accent-red)' }}
-            title="Delete Product"
+          <HoldButton
+            size="xs"
+            holdTime={1100}
+            doneLabel="Deleted"
+            title="Hold to delete product"
+            icon={<Trash2 size={12} />}
+            onHold={() => performDeleteProduct(item.id)}
           >
-            <Trash2 size={13} />
-          </button>
+            Del
+          </HoldButton>
         </div>
       ),
       width: '180px',
@@ -263,9 +285,37 @@ export default function ProductsCataloguePage() {
           </p>
         </div>
 
-        <Link href="/products/new" className="btn btn-primary btn-sm">
-          <Plus size={15} /> Create New Product
-        </Link>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className="pill-group">
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={`pill-btn ${viewMode === 'cards' ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            >
+              <LayoutGrid size={13} /> Spec Cards
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('folder')}
+              className={`pill-btn ${viewMode === 'folder' ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            >
+              <FolderOpen size={13} /> CAD Folders
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`pill-btn ${viewMode === 'table' ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            >
+              <List size={13} /> Table
+            </button>
+          </div>
+          <Link href="/products/new" className="btn btn-primary btn-sm">
+            <Plus size={15} /> Create New Product
+          </Link>
+        </div>
       </div>
 
       {/* KPIs */}
@@ -300,27 +350,156 @@ export default function ProductsCataloguePage() {
         />
       </div>
 
-      {/* Filter Tabs */}
-      <div className="tabs-container">
-        {['ALL', 'Functional', 'Robotics', 'Aesthetic', 'Prototype', 'Custom'].map((cat) => (
-          <button
-            key={cat}
-            className={`tab-btn ${categoryFilter === cat ? 'active' : ''}`}
-            onClick={() => setCategoryFilter(cat)}
-          >
-            {cat === 'ALL' ? 'All Products' : cat}
-          </button>
-        ))}
+      {/* Filter Tabs + Attribute Filters */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
+        <div className="tabs-container" style={{ marginBottom: 0 }}>
+          {['ALL', 'Functional', 'Robotics', 'Aesthetic', 'Prototype', 'Custom'].map((cat) => (
+            <button
+              key={cat}
+              className={`tab-btn ${categoryFilter === cat ? 'active' : ''}`}
+              onClick={() => setCategoryFilter(cat)}
+            >
+              {cat === 'ALL' ? 'All Products' : cat}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <GlideSelect
+            size="sm"
+            value={materialFilter}
+            onChange={(val) => setMaterialFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Materials' },
+              ...materialsList.map((m) => ({ value: m, label: m })),
+            ]}
+            ariaLabel="Filter products by material"
+          />
+          <GlideSelect
+            size="sm"
+            value={statusFilter}
+            onChange={(val) => setStatusFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Statuses' },
+              { value: 'ACTIVE', label: 'Active' },
+              { value: 'PROTOTYPE', label: 'Prototype' },
+              { value: 'DISCONTINUED', label: 'Discontinued' },
+            ]}
+            ariaLabel="Filter products by status"
+          />
+          <GlideSelect
+            size="sm"
+            value={dateRange}
+            onChange={(val) => setDateRange(val)}
+            options={DATE_RANGE_OPTIONS}
+            ariaLabel="Filter products by date"
+          />
+        </div>
       </div>
 
-      {/* DataTable */}
-      <DataTable
-        columns={columns}
-        data={filteredProducts}
-        searchPlaceholder="Search products by SKU, name, category, material..."
-        searchKeys={['sku', 'name', 'category', 'materialName']}
-        pageSize={10}
-      />
+      {/* Spec Cards or DataTable */}
+      {viewMode === 'cards' ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
+          {filteredProducts.map((item) => (
+            <div key={item.id} className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <Link href={`/products/${item.id}`} style={{ fontWeight: 700, fontFamily: 'monospace', fontSize: 12, color: 'var(--accent-red)', textDecoration: 'none' }}>
+                    {item.sku}
+                  </Link>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span className="badge badge-neutral">v{item.currentVersion}</span>
+                    <StatusBadge status={item.status} />
+                  </div>
+                </div>
+                <Link href={`/products/${item.id}`} style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--text-primary)', textDecoration: 'none', display: 'block' }}>
+                  {item.name}
+                </Link>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{item.category || 'Standard Part'}</div>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                <span className="badge badge-neutral">{item.materialName || 'PLA'}</span>
+                <span className="badge badge-info">{item.standardPrintTimeHours}h print</span>
+                <span className="badge badge-purple">{item.standardFilamentGrams}g</span>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
+                <div>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>{formatCurrency(item.sellingPrice)}</div>
+                  <div style={{ fontSize: 11, color: 'var(--status-success)', fontWeight: 600 }}>{item.estimatedMargin}% margin &bull; Cost {formatCurrency(item.productionCost)}</div>
+                </div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <Link href={`/products/${item.id}`} className="btn btn-secondary btn-sm">Specs</Link>
+                  <button onClick={() => handleOpenEditProduct(item)} className="btn btn-ghost btn-sm" style={{ padding: '5px 8px' }} title="Edit">
+                    <Edit2 size={13} />
+                  </button>
+                  <HoldButton
+                    size="xs"
+                    holdTime={1100}
+                    doneLabel="Deleted"
+                    title="Hold to delete product"
+                    icon={<Trash2 size={12} />}
+                    onHold={() => performDeleteProduct(item.id)}
+                  >
+                    Del
+                  </HoldButton>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : viewMode === 'folder' ? (
+        <FolderDeck
+          folderSize={1.22}
+          variant="glass"
+          emptyMessage="No products match the selected category filter."
+          groups={(() => {
+            const cats = Array.from(new Set(filteredProducts.map((p) => p.category || 'Standard Part')));
+            return cats.map((cat, idx) => ({
+              id: cat,
+              label: `${cat} (${filteredProducts.filter((p) => (p.category || 'Standard Part') === cat).length})`,
+              color: ['#DC143C', '#2563EB', '#059669', '#D97706', '#7C3AED'][idx % 5],
+              records: filteredProducts
+                .filter((p) => (p.category || 'Standard Part') === cat)
+                .map((p) => ({
+                  id: p.id,
+                  code: `${p.sku} • v${p.currentVersion}`,
+                  title: p.name,
+                  subtitle: `${p.category || 'Standard Part'} • ${p.materialName || 'PLA'}`,
+                  badge: p.status,
+                  secondaryBadge: `v${p.currentVersion}`,
+                  details: [
+                    { label: 'Print / Mass', value: `${p.standardPrintTimeHours}h • ${p.standardFilamentGrams}g` },
+                    { label: 'Prod. Cost', value: formatCurrency(p.productionCost || 0) },
+                  ],
+                  progress: {
+                    percent: Math.min(100, Math.max(0, p.estimatedMargin || 0)),
+                    color: (p.estimatedMargin || 0) >= 40 ? '#059669' : '#D97706',
+                    label: 'Gross Margin',
+                  },
+                  metricPrimary: formatCurrency(p.sellingPrice),
+                  metricSecondary: `${p.estimatedMargin}% margin`,
+                  accent: 'var(--accent-red)',
+                  actions: [
+                    { label: 'Specs', variant: 'primary' as const, onClick: () => router.push(`/products/${p.id}`) },
+                    { label: 'Edit', variant: 'secondary' as const, onClick: () => handleOpenEditProduct(p) },
+                    { label: 'Del', variant: 'danger' as const, onClick: () => handleDeleteProduct(p.id, p.name) },
+                  ],
+                  onOpen: () => handleOpenEditProduct(p),
+                })),
+            }));
+          })()}
+        />
+      ) : (
+        <DataTable
+          columns={columns}
+          data={filteredProducts}
+          searchPlaceholder="Search products by SKU, name, category, material..."
+          searchKeys={['sku', 'name', 'category', 'materialName']}
+          pageSize={10}
+        />
+      )}
 
       {/* Edit Product Modal */}
       <Modal

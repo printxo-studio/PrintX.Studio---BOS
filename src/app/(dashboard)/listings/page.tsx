@@ -23,6 +23,7 @@ import {
   RefreshCw,
   LayoutGrid,
   Table as TableIcon,
+  FolderOpen,
   X,
   Upload,
   Star,
@@ -31,7 +32,11 @@ import {
 } from 'lucide-react';
 import { KPICard } from '@/components/ui/KPICard';
 import { Modal } from '@/components/ui/Modal';
+import GlideSelect from '@/components/ui/GlideSelect';
+import HoldButton from '@/components/ui/HoldButton';
+import { FolderDeck, FolderGroup } from '@/components/ui/FolderDeck';
 import { formatCurrency } from '@/lib/calculations';
+import { DATE_RANGE_OPTIONS, matchesDateRange } from '@/lib/dateFilters';
 
 interface Listing {
   id: string;
@@ -74,10 +79,12 @@ interface Listing {
 export default function ListingsManagementPage() {
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [viewMode, setViewMode] = useState<'grid' | 'folder' | 'table'>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'LIVE' | 'DRAFT' | 'LOW_STOCK'>('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [materialFilter, setMaterialFilter] = useState('ALL');
+  const [dateRange, setDateRange] = useState('ALL');
   const [rndModalListing, setRndModalListing] = useState<Listing | null>(null);
 
   // Modal State
@@ -159,9 +166,15 @@ export default function ListingsManagementPage() {
       // Category Filter
       if (categoryFilter !== 'ALL' && l.category !== categoryFilter) return false;
 
+      // Material Filter
+      if (materialFilter !== 'ALL' && (l.materialName || 'PLA+') !== materialFilter) return false;
+
+      // Date Range Filter
+      if (!matchesDateRange(l.updatedAt || l.createdAt, dateRange)) return false;
+
       return true;
     });
-  }, [listings, searchQuery, statusFilter, categoryFilter]);
+  }, [listings, searchQuery, statusFilter, categoryFilter, materialFilter, dateRange]);
 
   // Unique Categories
   const categories = useMemo(() => {
@@ -316,15 +329,7 @@ export default function ListingsManagementPage() {
   };
 
   // Delete Listing
-  const handleDeleteListing = async (listing: Listing) => {
-    if (
-      !confirm(
-        `Are you sure you want to delete listing "${listing.name}" (${listing.sku})? This action cannot be undone.`
-      )
-    ) {
-      return;
-    }
-
+  const performDeleteListing = async (listing: Listing) => {
     try {
       const res = await fetch(`/api/listings/${listing.id}`, { method: 'DELETE' });
       if (res.ok) {
@@ -337,6 +342,18 @@ export default function ListingsManagementPage() {
       console.error(err);
       alert('Error deleting listing');
     }
+  };
+
+  const handleDeleteListing = async (listing: Listing) => {
+    if (
+      !confirm(
+        `Are you sure you want to delete listing "${listing.name}" (${listing.sku})? This action cannot be undone.`
+      )
+    ) {
+      return;
+    }
+
+    await performDeleteListing(listing);
   };
 
   // Color helper in modal
@@ -386,14 +403,14 @@ export default function ListingsManagementPage() {
             position: 'fixed',
             bottom: 24,
             right: 24,
-            backgroundColor: '#18181b',
-            color: '#ffffff',
-            border: '1px solid #3f3f46',
-            borderRadius: 12,
+            backgroundColor: 'var(--bg-tooltip)',
+            color: 'var(--text-tooltip)',
+            border: '1px solid var(--border-subtle)',
+            borderRadius: 'var(--radius-md)',
             padding: '12px 20px',
             fontSize: 13,
             fontWeight: 600,
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5)',
+            boxShadow: 'var(--shadow-float)',
             zIndex: 9999,
             display: 'flex',
             alignItems: 'center',
@@ -475,11 +492,9 @@ export default function ListingsManagementPage() {
 
       {/* Filter & Search Bar */}
       <div
+        className="card"
         style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-default)',
-          borderRadius: 'var(--radius-md)',
-          padding: '12px 16px',
+          padding: '14px 18px',
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
@@ -542,51 +557,70 @@ export default function ListingsManagementPage() {
             ))}
           </div>
 
-          {/* Category Dropdown - Dark Themed */}
+          {/* Category, Material & Date Dropdowns */}
           {categories.length > 0 && (
-            <select
+            <GlideSelect
+              size="sm"
+              menuWidth={185}
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              style={{
-                fontSize: 12.5,
-                padding: '6px 12px',
-                borderRadius: 'var(--radius-sm)',
-                background: 'var(--bg-surface-elevated)',
-                border: '1px solid var(--border-default)',
-                color: 'var(--text-primary)',
-                cursor: 'pointer',
-                outline: 'none',
-                minWidth: 150,
-                height: 34,
-              }}
-            >
-              <option value="ALL" style={{ background: '#141416', color: '#fff' }}>All Categories</option>
-              {categories.map((c) => (
-                <option key={c} value={c} style={{ background: '#141416', color: '#fff' }}>
-                  {c}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setCategoryFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Categories' },
+                ...categories.map((c) => ({ value: c, label: c })),
+              ]}
+              ariaLabel="Filter listings by category"
+            />
           )}
+          <GlideSelect
+            size="sm"
+            value={materialFilter}
+            onChange={(val) => setMaterialFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Materials' },
+              ...Array.from(new Set(listings.map((l) => l.materialName).filter(Boolean))).map((m) => ({
+                value: m,
+                label: m,
+              })),
+            ]}
+            ariaLabel="Filter listings by material"
+          />
+          <GlideSelect
+            size="sm"
+            value={dateRange}
+            onChange={(val) => setDateRange(val)}
+            options={DATE_RANGE_OPTIONS}
+            ariaLabel="Filter listings by date"
+          />
         </div>
 
         {/* View Toggle */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div className="pill-group">
           <button
+            type="button"
             onClick={() => setViewMode('grid')}
-            className={`btn btn-sm ${viewMode === 'grid' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ padding: '6px 10px' }}
+            className={`pill-btn ${viewMode === 'grid' ? 'active' : ''}`}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
             title="Grid View"
           >
-            <LayoutGrid size={15} />
+            <LayoutGrid size={13} /> Grid
           </button>
           <button
+            type="button"
+            onClick={() => setViewMode('folder')}
+            className={`pill-btn ${viewMode === 'folder' ? 'active' : ''}`}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            title="Folder View"
+          >
+            <FolderOpen size={13} /> Folders
+          </button>
+          <button
+            type="button"
             onClick={() => setViewMode('table')}
-            className={`btn btn-sm ${viewMode === 'table' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ padding: '6px 10px' }}
+            className={`pill-btn ${viewMode === 'table' ? 'active' : ''}`}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
             title="Table View"
           >
-            <TableIcon size={15} />
+            <TableIcon size={13} /> Table
           </button>
         </div>
       </div>
@@ -637,14 +671,15 @@ export default function ListingsManagementPage() {
             <div
               key={listing.id}
               style={{
-                backgroundColor: 'var(--bg-surface)',
-                border: '1px solid var(--border-default)',
+                backgroundColor: 'var(--bg-card)',
+                border: '1px solid var(--border-subtle)',
                 borderRadius: 'var(--radius-md)',
+                boxShadow: 'var(--shadow-card)',
                 overflow: 'hidden',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
-                transition: 'border-color 0.2s, box-shadow 0.2s',
+                transition: 'transform var(--transition-fast), box-shadow var(--transition-fast)',
               }}
             >
               {/* Card Image Container */}
@@ -653,8 +688,9 @@ export default function ListingsManagementPage() {
                   position: 'relative',
                   width: '100%',
                   aspectRatio: '16/10',
-                  backgroundColor: '#09090b',
+                  backgroundColor: 'var(--bg-primary)',
                   overflow: 'hidden',
+                  borderBottom: '1px solid var(--border-subtle)',
                 }}
               >
                 {listing.imageUrl ? (
@@ -681,7 +717,7 @@ export default function ListingsManagementPage() {
                     alignItems: 'center',
                     justifyContent: 'center',
                     color: 'var(--accent-red)',
-                    backgroundColor: '#141416',
+                    backgroundColor: 'var(--bg-surface-elevated)',
                   }}
                 >
                   <Package size={36} />
@@ -694,14 +730,14 @@ export default function ListingsManagementPage() {
                     style={{
                       border: 'none',
                       cursor: 'pointer',
-                      padding: '4px 8px',
-                      borderRadius: 6,
-                      fontSize: 11,
+                      padding: '4px 9px',
+                      borderRadius: 999,
+                      fontSize: 10.5,
                       fontWeight: 700,
                       letterSpacing: '0.04em',
-                      backgroundColor: listing.isPublished ? 'rgba(34, 197, 94, 0.9)' : 'rgba(234, 179, 8, 0.9)',
-                      color: '#000000',
-                      boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
+                      backgroundColor: listing.isPublished ? 'rgba(5, 150, 105, 0.94)' : 'rgba(217, 119, 6, 0.94)',
+                      color: '#FFFFFF',
+                      boxShadow: '0 2px 8px rgba(23, 22, 23, 0.18)',
                       display: 'flex',
                       alignItems: 'center',
                       gap: 4,
@@ -715,20 +751,19 @@ export default function ListingsManagementPage() {
 
                 {/* Stock Badge Over Image */}
                 <div style={{ position: 'absolute', top: 10, right: 10 }}>
-                  <span
-                    style={{
-                      backgroundColor: listing.stockQuantity <= 10 ? 'rgba(239, 68, 68, 0.9)' : 'rgba(24, 24, 27, 0.85)',
-                      color: '#ffffff',
-                      padding: '3px 8px',
-                      borderRadius: 6,
-                      fontSize: 11,
-                      fontWeight: 600,
-                      backdropFilter: 'blur(4px)',
-                      border: '1px solid rgba(255,255,255,0.1)',
-                    }}
-                  >
-                    Stock: {listing.stockQuantity}
-                  </span>
+                    <span
+                      style={{
+                        backgroundColor: listing.stockQuantity <= 10 ? 'rgba(220, 20, 60, 0.92)' : 'rgba(23, 22, 23, 0.85)',
+                        color: '#ffffff',
+                        padding: '3px 9px',
+                        borderRadius: 999,
+                        fontSize: 11,
+                        fontWeight: 600,
+                        backdropFilter: 'blur(4px)',
+                      }}
+                    >
+                      Stock: {listing.stockQuantity}
+                    </span>
                 </div>
 
                 {/* Multi-image indicator */}
@@ -837,11 +872,12 @@ export default function ListingsManagementPage() {
                       <span
                         key={idx}
                         style={{
-                          fontSize: 10,
-                          backgroundColor: 'rgba(255,255,255,0.06)',
-                          padding: '1px 6px',
+                          fontSize: 10.5,
+                          backgroundColor: 'var(--bg-primary)',
+                          border: '1px solid var(--border-subtle)',
+                          padding: '1px 7px',
                           borderRadius: 10,
-                          color: '#e4e4e7',
+                          color: 'var(--text-secondary)',
                         }}
                       >
                         {col}
@@ -895,10 +931,11 @@ export default function ListingsManagementPage() {
                       style={{
                         width: 24,
                         height: 24,
-                        borderRadius: 4,
+                        borderRadius: 6,
                         border: '1px solid var(--border-default)',
-                        backgroundColor: 'var(--bg-surface-elevated)',
-                        color: '#fff',
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        fontWeight: 600,
                         cursor: 'pointer',
                       }}
                       title="Decrement stock"
@@ -913,10 +950,11 @@ export default function ListingsManagementPage() {
                       style={{
                         width: 24,
                         height: 24,
-                        borderRadius: 4,
+                        borderRadius: 6,
                         border: '1px solid var(--border-default)',
-                        backgroundColor: 'var(--bg-surface-elevated)',
-                        color: '#fff',
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        fontWeight: 600,
                         cursor: 'pointer',
                       }}
                       title="Increment stock"
@@ -969,29 +1007,83 @@ export default function ListingsManagementPage() {
                   >
                     <Edit2 size={12} /> Edit
                   </button>
-                  <button
-                    onClick={() => handleDeleteListing(listing)}
-                    className="btn btn-secondary btn-sm"
-                    style={{ padding: '4px 8px', fontSize: 11, color: 'var(--accent-red)' }}
-                    title="Delete listing"
+                  <HoldButton
+                    size="xs"
+                    holdTime={1100}
+                    doneLabel="Deleted"
+                    title="Hold to delete listing"
+                    icon={<Trash2 size={12} />}
+                    onHold={() => performDeleteListing(listing)}
                   >
-                    <Trash2 size={12} />
-                  </button>
+                    Del
+                  </HoldButton>
                 </div>
               </div>
             </div>
           ))}
         </div>
+      ) : viewMode === 'folder' ? (
+        <FolderDeck
+          folderSize={1.22}
+          variant="solid"
+          emptyMessage="No store listings match your current filters."
+          groups={(() => {
+            const cats = Array.from(new Set(filteredListings.map((l) => l.category || 'Catalog')));
+            return cats.map((cat, idx) => {
+              const rows = filteredListings.filter((l) => (l.category || 'Catalog') === cat);
+              return {
+                id: cat,
+                label: `${cat} (${rows.length})`,
+                color: ['#DC143C', '#2563EB', '#059669', '#D97706', '#7C3AED'][idx % 5],
+                records: rows.map((listing) => {
+                  const marginPct =
+                    listing.sellingPrice > 0 && listing.productionCost > 0
+                      ? Math.round(((listing.sellingPrice - listing.productionCost) / listing.sellingPrice) * 100)
+                      : 0;
+                  const stockPct = Math.min(100, Math.round((listing.stockQuantity / 50) * 100));
+                  return {
+                    id: listing.id,
+                    code: listing.sku,
+                    title: listing.name,
+                    subtitle: `${listing.materialName || 'PLA+'} • ${listing.dimensions || 'Standard'}`,
+                    badge: listing.isPublished ? 'LIVE' : 'DRAFT',
+                    secondaryBadge: `${listing.stockQuantity} in stock`,
+                    details: [
+                      { label: 'Storefront', value: listing.isPublished ? 'Published Online' : 'Hidden Draft' },
+                      { label: 'Prod Cost', value: formatCurrency(listing.productionCost || 0) },
+                      ...(listing.reviewsCount ? [{ label: 'Reviews', value: `${listing.avgRating || 5}★ (${listing.reviewsCount})` }] : []),
+                    ],
+                    progress: {
+                      percent: stockPct,
+                      color: listing.stockQuantity <= 10 ? '#D97706' : '#059669',
+                      label: `Stock (${listing.stockQuantity} pcs)`,
+                    },
+                    metricPrimary: formatCurrency(listing.sellingPrice),
+                    metricSecondary: `${marginPct}% margin`,
+                    accent: 'var(--accent-red)',
+                    actions: [
+                      {
+                        label: listing.isPublished ? 'Hide' : 'Publish',
+                        variant: 'primary' as const,
+                        onClick: () => handleTogglePublish(listing),
+                      },
+                      {
+                        label: '+Stock',
+                        variant: 'secondary' as const,
+                        onClick: () => handleAdjustStock(listing, 5),
+                      },
+                      { label: 'Edit', variant: 'secondary' as const, onClick: () => handleOpenEditModal(listing) },
+                    ],
+                    onOpen: () => handleOpenEditModal(listing),
+                  };
+                }),
+              } as FolderGroup;
+            });
+          })()}
+        />
       ) : (
         /* TABLE VIEW */
-        <div
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border-default)',
-            borderRadius: 'var(--radius-md)',
-            overflow: 'auto',
-          }}
-        >
+        <div className="table-container">
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border-default)', backgroundColor: 'var(--bg-surface-elevated)' }}>
@@ -1016,14 +1108,14 @@ export default function ListingsManagementPage() {
                       style={{
                         width: 48,
                         height: 48,
-                        borderRadius: 6,
+                        borderRadius: 8,
                         overflow: 'hidden',
-                        backgroundColor: '#141416',
+                        backgroundColor: 'var(--bg-primary)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         position: 'relative',
-                        border: '1px solid var(--border-default)',
+                        border: '1px solid var(--border-subtle)',
                       }}
                     >
                       {listing.imageUrl ? (
@@ -1099,7 +1191,7 @@ export default function ListingsManagementPage() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                       <button
                         onClick={() => handleAdjustStock(listing, -1)}
-                        style={{ width: 22, height: 22, borderRadius: 4, border: '1px solid var(--border-default)', background: 'transparent', color: '#fff', cursor: 'pointer' }}
+                        style={{ width: 24, height: 24, borderRadius: 6, border: '1px solid var(--border-default)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontWeight: 600, cursor: 'pointer' }}
                       >
                         -
                       </button>
@@ -1108,7 +1200,7 @@ export default function ListingsManagementPage() {
                       </span>
                       <button
                         onClick={() => handleAdjustStock(listing, 1)}
-                        style={{ width: 22, height: 22, borderRadius: 4, border: '1px solid var(--border-default)', background: 'transparent', color: '#fff', cursor: 'pointer' }}
+                        style={{ width: 24, height: 24, borderRadius: 6, border: '1px solid var(--border-default)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontWeight: 600, cursor: 'pointer' }}
                       >
                         +
                       </button>
@@ -1161,14 +1253,16 @@ export default function ListingsManagementPage() {
                       >
                         <Edit2 size={12} />
                       </button>
-                      <button
-                        onClick={() => handleDeleteListing(listing)}
-                        className="btn btn-secondary btn-sm"
-                        style={{ padding: '4px 6px', color: 'var(--accent-red)' }}
-                        title="Delete"
+                      <HoldButton
+                        size="xs"
+                        holdTime={1100}
+                        doneLabel="Deleted"
+                        title="Hold to delete listing"
+                        icon={<Trash2 size={12} />}
+                        onHold={() => performDeleteListing(listing)}
                       >
-                        <Trash2 size={12} />
-                      </button>
+                        Del
+                      </HoldButton>
                     </div>
                   </td>
                 </tr>

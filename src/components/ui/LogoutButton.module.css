@@ -1,0 +1,74 @@
+/*
+ * From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/thin-duck-22
+ * MIT License, Copyright (c) vinodjangid07 (Vinod Jangid)
+ */
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition-duration: 0.3s;
+  box-shadow: 0 4px 12px rgba(220, 20, 60, 0.28);
+  background-color: var(--accent-red, #dc143c);
+  flex-shrink: 0;
+}
+
+.sign {
+  width: 100%;
+  transition-duration: 0.3s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sign svg {
+  width: 15px;
+  height: 15px;
+}
+
+.sign svg path {
+  fill: white;
+}
+
+.text {
+  position: absolute;
+  right: 0%;
+  width: 0%;
+  opacity: 0;
+  color: white;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition-duration: 0.3s;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  width: 112px;
+  border-radius: 40px;
+  transition-duration: 0.3s;
+  background-color: var(--accent-red-hover, #b81032);
+}
+
+.btn:hover .sign {
+  width: 32%;
+  transition-duration: 0.3s;
+  padding-left: 14px;
+}
+
+.btn:hover .text {
+  opacity: 1;
+  width: 68%;
+  transition-duration: 0.3s;
+  padding-right: 8px;
+}
+
+.btn:active {
+  transform: translate(2px, 2px);
+}

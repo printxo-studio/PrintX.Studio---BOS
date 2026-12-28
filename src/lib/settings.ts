@@ -51,8 +51,8 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   taxExemptionNote: 'Composition / Unregistered Supplier under GST Law — Not eligible to collect tax on supplies.',
 
   // Company Profile
-  companyName: 'PrintX Studio',
-  legalName: 'PrintX Studio',
+  companyName: 'LAYERS 3D',
+  legalName: 'LAYERS 3D',
   tagline: 'Professional 3D Printing & Additive Manufacturing',
   email: 'printxo.studio@gmail.com',
   phone: '+91 98765 43210',

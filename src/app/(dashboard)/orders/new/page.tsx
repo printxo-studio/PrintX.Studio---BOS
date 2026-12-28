@@ -14,6 +14,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/calculations';
+import GstClawSwitch from '@/components/ui/GstClawSwitch';
 
 function NewOrderWizard() {
   const router = useRouter();
@@ -369,6 +370,38 @@ function NewOrderWizard() {
             <div className="card" style={{ backgroundColor: 'var(--bg-surface)' }}>
               <div className="card-title" style={{ marginBottom: 14 }}>
                 Commercial Order Summary
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '10px 12px',
+                  marginBottom: 14,
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: 'var(--bg-surface-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                  gap: 10,
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                    Apply 18% GST Tax
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                    {isGstEnabled ? 'Tax Invoice mode active' : 'Bill of Supply / Non-GST'}
+                  </div>
+                </div>
+                <GstClawSwitch
+                  checked={isGstEnabled}
+                  onChange={(next) => {
+                    setIsGstEnabled(next);
+                    setItems((prev) => prev.map((it) => ({ ...it, taxRate: next ? 18.0 : 0.0 })));
+                  }}
+                  sizePx={4.2}
+                  ariaLabel="Toggle Order GST"
+                />
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>

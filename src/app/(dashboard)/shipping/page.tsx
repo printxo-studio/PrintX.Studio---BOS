@@ -24,7 +24,9 @@ import {
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { KPICard } from '@/components/ui/KPICard';
 import { Modal } from '@/components/ui/Modal';
+import GlideSelect from '@/components/ui/GlideSelect';
 import { formatCurrency } from '@/lib/calculations';
+import { DATE_RANGE_OPTIONS, matchesDateRange } from '@/lib/dateFilters';
 
 const COURIERS = ['Delhivery', 'Blue Dart', 'DTDC', 'Speed Post', 'Porter', 'Bluedart Express'];
 
@@ -36,6 +38,8 @@ export default function ShippingPage() {
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [courierFilter, setCourierFilter] = useState('ALL');
+  const [dateRange, setDateRange] = useState('ALL');
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -176,7 +180,7 @@ export default function ShippingPage() {
   const deliveredCount = shipments.filter((s) => s.status === 'DELIVERED').length;
   const totalShippingSpend = shipments.reduce((sum, s) => sum + (s.shippingCost || 0), 0);
 
-  // Filtered by Search
+  // Filtered by Search, Courier & Date
   const filteredShipments = shipments.filter((s) => {
     const q = searchQuery.toLowerCase();
     const matchesSearch =
@@ -185,7 +189,9 @@ export default function ShippingPage() {
       s.courierName.toLowerCase().includes(q) ||
       (s.order?.orderNumber && s.order.orderNumber.toLowerCase().includes(q)) ||
       (s.order?.customer?.name && s.order.customer.name.toLowerCase().includes(q));
-    return matchesSearch;
+    const matchesCourier = courierFilter === 'ALL' || s.courierName === courierFilter;
+    const matchesDate = matchesDateRange(s.shipDate || s.createdAt, dateRange);
+    return matchesSearch && matchesCourier && matchesDate;
   });
 
   return (
@@ -336,28 +342,39 @@ export default function ShippingPage() {
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Filter size={15} color="var(--text-tertiary)" />
-            <select
+            <GlideSelect
+              size="sm"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-sm)',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-                padding: '6px 10px',
-                outline: 'none',
-              }}
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="SHIPPED">Shipped</option>
-              <option value="IN_TRANSIT">In Transit</option>
-              <option value="DELIVERED">Delivered</option>
-              <option value="DELAYED">Delayed</option>
-              <option value="PENDING">Pending Packing</option>
-            </select>
+              onChange={(val) => setStatusFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Statuses' },
+                { value: 'SHIPPED', label: 'Shipped' },
+                { value: 'IN_TRANSIT', label: 'In Transit' },
+                { value: 'DELIVERED', label: 'Delivered' },
+                { value: 'DELAYED', label: 'Delayed' },
+                { value: 'PENDING', label: 'Pending Packing' },
+              ]}
+              ariaLabel="Filter shipments by status"
+            />
+            <GlideSelect
+              size="sm"
+              value={courierFilter}
+              onChange={(val) => setCourierFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Couriers' },
+                ...COURIERS.map((c) => ({ value: c, label: c })),
+              ]}
+              ariaLabel="Filter shipments by courier"
+            />
+            <GlideSelect
+              size="sm"
+              value={dateRange}
+              onChange={(val) => setDateRange(val)}
+              options={DATE_RANGE_OPTIONS}
+              ariaLabel="Filter shipments by date"
+            />
           </div>
         </div>
 

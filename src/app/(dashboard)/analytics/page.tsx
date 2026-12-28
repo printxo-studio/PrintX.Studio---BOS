@@ -38,9 +38,10 @@ import {
 } from 'recharts';
 import { KPICard } from '@/components/ui/KPICard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import GlideSelect from '@/components/ui/GlideSelect';
 import { formatCurrency } from '@/lib/calculations';
 
-const COLORS = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'];
+const COLORS = ['#DC143C', '#2563EB', '#059669', '#D97706', '#7C3AED', '#EC4899', '#0891B2'];
 
 export default function AnalyticsPage() {
   const [range, setRange] = useState<'7d' | '30d' | '90d' | 'all'>('all');
@@ -71,7 +72,7 @@ export default function AnalyticsPage() {
   const exportCSV = () => {
     if (!data) return;
     const rows = [
-      ['PrintXO BOS - Business Analytics Export'],
+      ['LAYERS 3D BOS - Business Analytics Export'],
       ['Timeframe', data.timeframe],
       ['Generated At', new Date().toISOString()],
       [],
@@ -102,7 +103,7 @@ export default function AnalyticsPage() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `printxo-analytics-${range}-${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `layers3d-analytics-${range}-${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -129,7 +130,7 @@ export default function AnalyticsPage() {
   };
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1600px', margin: '0 auto' }}>
+    <div style={{ maxWidth: '1600px', margin: '0 auto' }}>
       {/* Page Header */}
       <div
         style={{
@@ -165,29 +166,14 @@ export default function AnalyticsPage() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           {/* Timeframe selector */}
-          <div
-            style={{
-              display: 'flex',
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-sm)',
-              padding: 3,
-            }}
-          >
+          <div className="pill-group">
             {(['7d', '30d', '90d', 'all'] as const).map((t) => (
               <button
                 key={t}
                 onClick={() => setRange(t)}
-                className={`btn btn-sm ${range === t ? 'btn-primary' : 'btn-ghost'}`}
-                style={{
-                  padding: '4px 12px',
-                  fontSize: 12,
-                  textTransform: 'uppercase',
-                  fontWeight: 600,
-                  borderRadius: 'var(--radius-xs)',
-                }}
+                className={`pill-btn ${range === t ? 'active' : ''}`}
               >
                 {t === '7d' ? '7 Days' : t === '30d' ? '30 Days' : t === '90d' ? 'Quarter' : 'All Time'}
               </button>
@@ -245,14 +231,7 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Section Navigation Tabs */}
-      <div
-        style={{
-          display: 'flex',
-          gap: 8,
-          borderBottom: '1px solid var(--border-subtle)',
-          marginBottom: 24,
-        }}
-      >
+      <div className="tabs-container">
         {[
           { id: 'commercial', label: 'Commercial & Revenue', icon: TrendingUp },
           { id: 'production', label: 'Farm & Fleet Efficiency', icon: Cpu },
@@ -265,22 +244,10 @@ export default function AnalyticsPage() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '10px 18px',
-                fontSize: 13,
-                fontWeight: 600,
-                color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
-                backgroundColor: 'transparent',
-                border: 'none',
-                borderBottom: isActive ? '2px solid var(--accent-red)' : '2px solid transparent',
-                cursor: 'pointer',
-                transition: 'all var(--transition-fast)',
-              }}
+              className={`tab-btn ${isActive ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}
             >
-              <Icon size={15} color={isActive ? 'var(--accent-red)' : 'var(--text-muted)'} />
+              <Icon size={14} />
               {tab.label}
             </button>
           );
@@ -293,7 +260,7 @@ export default function AnalyticsPage() {
       {activeTab === 'commercial' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
           {/* Revenue vs Expenses Chart & Customer Breakdown */}
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 20 }}>
+          <div className="dashboard-grid-analytics">
             <div className="card" style={{ padding: 20 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                 <div>
@@ -339,17 +306,18 @@ export default function AnalyticsPage() {
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: 'var(--bg-surface-elevated)',
+                        backgroundColor: 'var(--bg-card)',
                         borderColor: 'var(--border-subtle)',
-                        borderRadius: 6,
+                        borderRadius: 12,
+                        boxShadow: 'var(--shadow-md)',
                         color: 'var(--text-primary)',
                         fontSize: 12,
                       }}
                       formatter={(val: any) => [formatCurrency(Number(val)), '']}
                     />
-                    <Area type="monotone" dataKey="revenue" stroke="#ef4444" strokeWidth={2} fillOpacity={1} fill="url(#colorRev)" name="Revenue" />
-                    <Area type="monotone" dataKey="expenses" stroke="#3b82f6" strokeWidth={1.5} fillOpacity={0} name="Expenses" />
-                    <Area type="monotone" dataKey="profit" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorProf)" name="Net Profit" />
+                    <Area type="monotone" dataKey="revenue" stroke="#DC143C" strokeWidth={2} fillOpacity={1} fill="url(#colorRev)" name="Revenue" />
+                    <Area type="monotone" dataKey="expenses" stroke="#2563EB" strokeWidth={1.5} fillOpacity={0} name="Expenses" />
+                    <Area type="monotone" dataKey="profit" stroke="#059669" strokeWidth={2} fillOpacity={1} fill="url(#colorProf)" name="Net Profit" />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -381,9 +349,10 @@ export default function AnalyticsPage() {
                     </Pie>
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: 'var(--bg-surface-elevated)',
+                        backgroundColor: 'var(--bg-card)',
                         borderColor: 'var(--border-subtle)',
-                        borderRadius: 6,
+                        borderRadius: 12,
+                        boxShadow: 'var(--shadow-md)',
                         color: 'var(--text-primary)',
                         fontSize: 12,
                       }}
@@ -491,22 +460,23 @@ export default function AnalyticsPage() {
                   <YAxis stroke="var(--text-muted)" fontSize={11} tickLine={false} axisLine={false} unit="h" />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: 'var(--bg-surface-elevated)',
+                      backgroundColor: 'var(--bg-card)',
                       borderColor: 'var(--border-subtle)',
-                      borderRadius: 6,
+                      borderRadius: 12,
+                      boxShadow: 'var(--shadow-md)',
                       color: 'var(--text-primary)',
                       fontSize: 12,
                     }}
                   />
-                  <Bar dataKey="totalLifetimeHours" fill="var(--border-strong)" name="Lifetime Hours" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="periodHours" fill="var(--accent-red)" name="Selected Period Hours" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="totalLifetimeHours" fill="var(--border-strong)" name="Lifetime Hours" radius={[8, 8, 2, 2]} />
+                  <Bar dataKey="periodHours" fill="var(--accent-red)" name="Selected Period Hours" radius={[8, 8, 2, 2]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
 
           {/* Material Consumption & Spool Stats */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+          <div className="dashboard-grid-2">
             <div className="card" style={{ padding: 20 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
                 <div>
@@ -521,19 +491,19 @@ export default function AnalyticsPage() {
                 {/* Material Select Dropdown */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <label style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Polymer:</label>
-                  <select
-                    className="form-input"
-                    style={{ padding: '4px 10px', fontSize: 12, borderRadius: 6, minWidth: 125, height: 32 }}
+                  <GlideSelect
+                    size="sm"
                     value={selectedMaterial}
-                    onChange={(e) => setSelectedMaterial(e.target.value)}
-                  >
-                    <option value="ALL">All Polymers</option>
-                    {(charts.availableMaterials || ['PLA', 'PETG', 'ABS', 'PA-CF', 'TPU']).map((mat: string) => (
-                      <option key={mat} value={mat}>
-                        {mat}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setSelectedMaterial(val)}
+                    options={[
+                      { value: 'ALL', label: 'All Polymers' },
+                      ...(charts.availableMaterials || ['PLA', 'PETG', 'ABS', 'PA-CF', 'TPU']).map((mat: string) => ({
+                        value: mat,
+                        label: mat,
+                      })),
+                    ]}
+                    ariaLabel="Select polymer material"
+                  />
                 </div>
               </div>
 
@@ -565,16 +535,17 @@ export default function AnalyticsPage() {
                       <YAxis type="category" dataKey="material" stroke="var(--text-muted)" fontSize={11} tickLine={false} />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: 'var(--bg-surface-elevated)',
+                          backgroundColor: 'var(--bg-card)',
                           borderColor: 'var(--border-subtle)',
-                          borderRadius: 6,
+                          borderRadius: 12,
+                          boxShadow: 'var(--shadow-md)',
                           color: 'var(--text-primary)',
                           fontSize: 12,
                         }}
                         formatter={(val: any) => [`${val} grams`, 'Consumed']}
                       />
-                      <Bar dataKey="weightG" fill="#3b82f6" name="Filament (g)" radius={[0, 4, 4, 0]} />
-                      <Bar dataKey="scrapG" fill="#ef4444" name="Scrap Purge (g)" radius={[0, 4, 4, 0]} />
+                      <Bar dataKey="weightG" fill="#2563EB" name="Filament (g)" radius={[0, 8, 8, 0]} />
+                      <Bar dataKey="scrapG" fill="#DC143C" name="Scrap Purge (g)" radius={[0, 8, 8, 0]} />
                     </BarChart>
                   ) : (
                     <BarChart
@@ -590,16 +561,17 @@ export default function AnalyticsPage() {
                       <YAxis stroke="var(--text-muted)" fontSize={11} tickLine={false} axisLine={false} unit="g" />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: 'var(--bg-surface-elevated)',
+                          backgroundColor: 'var(--bg-card)',
                           borderColor: 'var(--border-subtle)',
-                          borderRadius: 6,
+                          borderRadius: 12,
+                          boxShadow: 'var(--shadow-md)',
                           color: 'var(--text-primary)',
                           fontSize: 12,
                         }}
                         formatter={(val: any, name: any) => [`${val} grams`, name === 'weightG' ? `${selectedMaterial} Filament` : 'Scrap Purge']}
                       />
-                      <Bar dataKey="weightG" fill="#3b82f6" name={`${selectedMaterial} (g)`} radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="scrapG" fill="#ef4444" name="Scrap Purge (g)" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="weightG" fill="#2563EB" name={`${selectedMaterial} (g)`} radius={[8, 8, 2, 2]} />
+                      <Bar dataKey="scrapG" fill="#DC143C" name="Scrap Purge (g)" radius={[8, 8, 2, 2]} />
                     </BarChart>
                   )}
                 </ResponsiveContainer>
@@ -781,15 +753,16 @@ export default function AnalyticsPage() {
                   <YAxis stroke="var(--text-muted)" fontSize={11} tickLine={false} axisLine={false} unit="₹" />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: 'var(--bg-surface-elevated)',
+                      backgroundColor: 'var(--bg-card)',
                       borderColor: 'var(--border-subtle)',
-                      borderRadius: 6,
+                      borderRadius: 12,
+                      boxShadow: 'var(--shadow-md)',
                       color: 'var(--text-primary)',
                       fontSize: 12,
                     }}
                     formatter={(val: any) => [formatCurrency(Number(val)), 'Cost Impact']}
                   />
-                  <Bar dataKey="totalCost" fill="#ef4444" name="Financial Impact (₹)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="totalCost" fill="var(--accent-red)" name="Financial Impact (₹)" radius={[8, 8, 2, 2]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

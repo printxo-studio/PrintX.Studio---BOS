@@ -23,6 +23,8 @@ import {
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { KPICard } from '@/components/ui/KPICard';
 import { Modal } from '@/components/ui/Modal';
+import GlideSelect from '@/components/ui/GlideSelect';
+import { DATE_RANGE_OPTIONS, matchesDateRange } from '@/lib/dateFilters';
 
 const COLUMNS = [
   { id: 'TODO', title: 'To Do', color: 'var(--text-secondary)' },
@@ -40,6 +42,8 @@ export default function TasksPage() {
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('ALL');
+  const [printerFilter, setPrinterFilter] = useState('ALL');
+  const [dateRange, setDateRange] = useState('ALL');
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -195,7 +199,9 @@ export default function TasksPage() {
       (t.printer && t.printer.name.toLowerCase().includes(q)) ||
       (t.order && t.order.orderNumber.toLowerCase().includes(q));
     const matchesPriority = priorityFilter === 'ALL' || t.priority === priorityFilter;
-    return matchesSearch && matchesPriority;
+    const matchesPrinter = printerFilter === 'ALL' || t.printerId === printerFilter;
+    const matchesDate = matchesDateRange(t.dueDate || t.createdAt, dateRange);
+    return matchesSearch && matchesPriority && matchesPrinter && matchesDate;
   });
 
   return (
@@ -346,27 +352,38 @@ export default function TasksPage() {
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Filter size={15} color="var(--text-tertiary)" />
-            <select
+            <GlideSelect
+              size="sm"
               value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value)}
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-sm)',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-                padding: '6px 10px',
-                outline: 'none',
-              }}
-            >
-              <option value="ALL">All Priorities</option>
-              <option value="URGENT">Urgent</option>
-              <option value="HIGH">High</option>
-              <option value="MEDIUM">Medium</option>
-              <option value="LOW">Low</option>
-            </select>
+              onChange={(val) => setPriorityFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Priorities' },
+                { value: 'URGENT', label: 'Urgent' },
+                { value: 'HIGH', label: 'High' },
+                { value: 'MEDIUM', label: 'Medium' },
+                { value: 'LOW', label: 'Low' },
+              ]}
+              ariaLabel="Filter tasks by priority"
+            />
+            <GlideSelect
+              size="sm"
+              value={printerFilter}
+              onChange={(val) => setPrinterFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Machines' },
+                ...printers.map((p) => ({ value: p.id, label: p.name })),
+              ]}
+              ariaLabel="Filter tasks by printer"
+            />
+            <GlideSelect
+              size="sm"
+              value={dateRange}
+              onChange={(val) => setDateRange(val)}
+              options={DATE_RANGE_OPTIONS}
+              ariaLabel="Filter tasks by date"
+            />
           </div>
         </div>
 
@@ -379,7 +396,7 @@ export default function TasksPage() {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(4, 1fr)',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
           gap: 16,
           alignItems: 'start',
         }}
@@ -390,13 +407,13 @@ export default function TasksPage() {
           return (
             <div
               key={col.id}
+              className="card"
               style={{
-                backgroundColor: 'var(--bg-surface)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-md)',
+                padding: 0,
                 display: 'flex',
                 flexDirection: 'column',
                 minHeight: 480,
+                overflow: 'hidden',
               }}
             >
               {/* Column Header */}

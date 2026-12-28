@@ -14,11 +14,30 @@ interface KPICardProps {
 }
 
 export function KPICard({ label, value, subtext, change, icon: Icon, accentColor }: KPICardProps) {
+  const iconColor = accentColor || 'var(--text-secondary)';
+
   return (
-    <div className="kpi-card" style={accentColor ? { borderLeft: `3px solid ${accentColor}` } : undefined}>
+    <div className="kpi-card">
       <div className="kpi-header">
         <span className="kpi-label">{label}</span>
-        {Icon && <Icon size={16} color={accentColor || 'var(--text-muted)'} />}
+        {Icon && (
+          <div
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 'var(--radius-full)',
+              backgroundColor: 'var(--bg-surface-elevated)',
+              border: '1px solid var(--border-subtle)',
+              boxShadow: 'var(--shadow-sm)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <Icon size={16} color={iconColor} />
+          </div>
+        )}
       </div>
       <div className="kpi-value">{value}</div>
       {(subtext || change) && (
@@ -26,8 +45,15 @@ export function KPICard({ label, value, subtext, change, icon: Icon, accentColor
           {change && (
             <span
               style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                padding: '3px 9px',
+                borderRadius: 'var(--radius-full)',
+                fontSize: 11,
+                fontWeight: 700,
+                backgroundColor: change.isPositive ? 'var(--status-success-bg)' : 'var(--status-danger-bg)',
                 color: change.isPositive ? 'var(--status-success)' : 'var(--status-danger)',
-                fontWeight: 600,
               }}
             >
               {change.isPositive ? '↑' : '↓'} {change.value}

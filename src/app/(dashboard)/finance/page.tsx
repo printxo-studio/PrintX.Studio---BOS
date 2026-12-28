@@ -22,7 +22,11 @@ import { DataTable, Column } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { KPICard } from '@/components/ui/KPICard';
 import { Modal } from '@/components/ui/Modal';
+import { WalletCard } from '@/components/ui/WalletCard';
+import HoldButton from '@/components/ui/HoldButton';
+import GlideSelect from '@/components/ui/GlideSelect';
 import { formatCurrency, calculateProfit } from '@/lib/calculations';
+import { DATE_RANGE_OPTIONS, matchesDateRange } from '@/lib/dateFilters';
 
 export default function FinanceHubPage() {
   const router = useRouter();
@@ -32,6 +36,9 @@ export default function FinanceHubPage() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'invoices' | 'payments' | 'expenses'>('invoices');
+  const [dateRange, setDateRange] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [expenseCategoryFilter, setExpenseCategoryFilter] = useState('ALL');
 
   // Modals
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
@@ -182,8 +189,7 @@ export default function FinanceHubPage() {
     }
   };
 
-  const handleDeleteInvoice = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this invoice? Linked payment records may prevent deletion.')) return;
+  const performDeleteInvoice = async (id: string) => {
     try {
       const res = await fetch(`/api/finance/invoices/${id}`, { method: 'DELETE' });
       if (res.ok) {
@@ -198,8 +204,12 @@ export default function FinanceHubPage() {
     }
   };
 
-  const handleDeletePayment = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this payment record?')) return;
+  const handleDeleteInvoice = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this invoice? Linked payment records may prevent deletion.')) return;
+    await performDeleteInvoice(id);
+  };
+
+  const performDeletePayment = async (id: string) => {
     try {
       const res = await fetch(`/api/finance/payments/${id}`, { method: 'DELETE' });
       if (res.ok) {
@@ -212,6 +222,11 @@ export default function FinanceHubPage() {
       console.error(err);
       alert('Error deleting payment');
     }
+  };
+
+  const handleDeletePayment = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this payment record?')) return;
+    await performDeletePayment(id);
   };
 
   const handleOpenEditExpense = (exp: any) => {
@@ -248,8 +263,7 @@ export default function FinanceHubPage() {
     }
   };
 
-  const handleDeleteExpense = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this expense record?')) return;
+  const performDeleteExpense = async (id: string) => {
     try {
       const res = await fetch(`/api/finance/expenses/${id}`, { method: 'DELETE' });
       if (res.ok) {
@@ -262,6 +276,11 @@ export default function FinanceHubPage() {
       console.error(err);
       alert('Error deleting expense');
     }
+  };
+
+  const handleDeleteExpense = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this expense record?')) return;
+    await performDeleteExpense(id);
   };
 
   // Invoice Columns
@@ -384,14 +403,16 @@ export default function FinanceHubPage() {
           >
             <Edit2 size={13} />
           </button>
-          <button
-            onClick={() => handleDeleteInvoice(item.id)}
-            className="btn btn-secondary btn-sm"
-            style={{ padding: '4px 6px', color: 'var(--status-danger)' }}
-            title="Delete Invoice"
+          <HoldButton
+            size="xs"
+            holdTime={1100}
+            doneLabel="Deleted"
+            title="Hold to delete invoice"
+            icon={<Trash2 size={12} />}
+            onHold={() => performDeleteInvoice(item.id)}
           >
-            <Trash2 size={13} />
-          </button>
+            Del
+          </HoldButton>
         </div>
       ),
       width: '160px',
@@ -466,14 +487,16 @@ export default function FinanceHubPage() {
       header: 'Action',
       render: (item) => (
         <div style={{ display: 'flex', gap: 6 }}>
-          <button
-            onClick={() => handleDeletePayment(item.id)}
-            className="btn btn-secondary btn-sm"
-            style={{ padding: '4px 6px', color: 'var(--status-danger)' }}
-            title="Delete Payment Record"
+          <HoldButton
+            size="xs"
+            holdTime={1100}
+            doneLabel="Deleted"
+            title="Hold to delete payment record"
+            icon={<Trash2 size={12} />}
+            onHold={() => performDeletePayment(item.id)}
           >
-            <Trash2 size={13} />
-          </button>
+            Del
+          </HoldButton>
         </div>
       ),
       width: '80px',
@@ -540,14 +563,16 @@ export default function FinanceHubPage() {
           >
             <Edit2 size={13} />
           </button>
-          <button
-            onClick={() => handleDeleteExpense(item.id)}
-            className="btn btn-secondary btn-sm"
-            style={{ padding: '4px 6px', color: 'var(--status-danger)' }}
-            title="Delete Expense Record"
+          <HoldButton
+            size="xs"
+            holdTime={1100}
+            doneLabel="Deleted"
+            title="Hold to delete expense record"
+            icon={<Trash2 size={12} />}
+            onHold={() => performDeleteExpense(item.id)}
           >
-            <Trash2 size={13} />
-          </button>
+            Del
+          </HoldButton>
         </div>
       ),
       width: '100px',
@@ -583,65 +608,230 @@ export default function FinanceHubPage() {
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="kpi-grid">
-        <KPICard
-          label="Total Billed Revenue"
-          value={formatCurrency(totalBilled)}
-          subtext={`${invoices.length} total tax invoices`}
-          icon={DollarSign}
-          accentColor="var(--status-success)"
-        />
-        <KPICard
-          label="Outstanding Receivables"
-          value={formatCurrency(totalReceivables)}
-          subtext="Uncollected invoice balances"
-          icon={Clock}
-          accentColor={totalReceivables > 0 ? 'var(--status-warning)' : 'var(--status-success)'}
-        />
-        <KPICard
-          label="Operating Expenses"
-          value={formatCurrency(totalExpenses)}
-          subtext="Filament, electricity, hardware"
-          icon={CreditCard}
-          accentColor="var(--status-danger)"
-        />
-        <KPICard
-          label="Net Operating Cash"
-          value={formatCurrency(netCashFlow)}
-          subtext="Total collected minus expenses"
-          icon={TrendingUp}
-          accentColor={netCashFlow >= 0 ? 'var(--status-success)' : 'var(--status-danger)'}
-        />
+      {/* DISTINCT TREASURY WALLET HERO + CASH FLOW SPLIT */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+          gap: 20,
+          marginBottom: 24,
+          alignItems: 'stretch',
+        }}
+      >
+        {/* Left: Interactive 3D Wallet Card */}
+        <div
+          className="card"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'radial-gradient(circle at 50% 0%, var(--bg-surface-elevated) 0%, var(--bg-card) 75%)',
+          }}
+        >
+          <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+              Studio Treasury Wallet
+            </span>
+            <span className="badge badge-success">Live Ledger</span>
+          </div>
+
+          <WalletCard
+            totalBalance={formatCurrency(netCashFlow)}
+            balanceLabel="Net Operating Cash"
+            billedDisplay={formatCurrency(totalBilled)}
+            collectedDisplay={formatCurrency(totalCollected)}
+            receivableDisplay={formatCurrency(totalReceivables)}
+            holderName="LAYERS 3D"
+            businessName="STUDIO BOS"
+            email="finance@layers3d"
+          />
+        </div>
+
+        {/* Right: Cash Flow & Collection Health Matrix */}
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 18 }}>
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <div>
+                <h3 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>Cash Flow &amp; Collection Velocity</h3>
+                <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                  Real-time billing settlement, receivables &amp; burn ratio
+                </p>
+              </div>
+              <span
+                className={`badge ${netCashFlow >= 0 ? 'badge-success' : 'badge-danger'}`}
+                style={{ fontSize: 11.5 }}
+              >
+                {totalBilled > 0 ? Math.round((totalCollected / totalBilled) * 100) : 0}% Collected
+              </span>
+            </div>
+
+            {/* Collection Progress Bar */}
+            <div
+              style={{
+                padding: '12px 14px',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'var(--bg-surface-elevated)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 6 }}>
+                <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Collection Ratio</span>
+                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {formatCurrency(totalCollected)} / {formatCurrency(totalBilled)}
+                </span>
+              </div>
+              <div style={{ height: 8, backgroundColor: 'var(--chart-track)', borderRadius: 'var(--radius-full)', overflow: 'hidden' }}>
+                <div
+                  style={{
+                    width: `${totalBilled > 0 ? Math.min(100, Math.round((totalCollected / totalBilled) * 100)) : 0}%`,
+                    height: '100%',
+                    backgroundColor: 'var(--status-success)',
+                    borderRadius: 'var(--radius-full)',
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 2x2 Compact Treasury Tiles */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div
+              style={{
+                padding: '14px 16px',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'var(--bg-surface-elevated)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Total Billed</div>
+              <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', marginTop: 4 }}>
+                {formatCurrency(totalBilled)}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{invoices.length} invoices</div>
+            </div>
+
+            <div
+              style={{
+                padding: '14px 16px',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'var(--bg-surface-elevated)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Receivables</div>
+              <div style={{ fontSize: 20, fontWeight: 700, color: totalReceivables > 0 ? 'var(--status-warning)' : 'var(--status-success)', marginTop: 4 }}>
+                {formatCurrency(totalReceivables)}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>Uncollected balances</div>
+            </div>
+
+            <div
+              style={{
+                padding: '14px 16px',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'var(--bg-surface-elevated)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Operating Expenses</div>
+              <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--status-danger)', marginTop: 4 }}>
+                {formatCurrency(totalExpenses)}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{expenses.length} expense entries</div>
+            </div>
+
+            <div
+              style={{
+                padding: '14px 16px',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'var(--bg-surface-elevated)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Net Operating Cash</div>
+              <div style={{ fontSize: 20, fontWeight: 700, color: netCashFlow >= 0 ? 'var(--status-success)' : 'var(--status-danger)', marginTop: 4 }}>
+                {formatCurrency(netCashFlow)}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>Collected minus burn</div>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Tabs */}
-      <div className="tabs-container">
-        <button
-          className={`tab-btn ${activeTab === 'invoices' ? 'active' : ''}`}
-          onClick={() => setActiveTab('invoices')}
-        >
-          Tax Invoices ({invoices.length})
-        </button>
-        <button
-          className={`tab-btn ${activeTab === 'payments' ? 'active' : ''}`}
-          onClick={() => setActiveTab('payments')}
-        >
-          Payment Receipts ({payments.length})
-        </button>
-        <button
-          className={`tab-btn ${activeTab === 'expenses' ? 'active' : ''}`}
-          onClick={() => setActiveTab('expenses')}
-        >
-          Expenses ({expenses.length})
-        </button>
+      {/* Tabs + Date & Category Filters */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
+        <div className="tabs-container" style={{ marginBottom: 0 }}>
+          <button
+            className={`tab-btn ${activeTab === 'invoices' ? 'active' : ''}`}
+            onClick={() => setActiveTab('invoices')}
+          >
+            Tax Invoices ({invoices.length})
+          </button>
+          <button
+            className={`tab-btn ${activeTab === 'payments' ? 'active' : ''}`}
+            onClick={() => setActiveTab('payments')}
+          >
+            Payment Receipts ({payments.length})
+          </button>
+          <button
+            className={`tab-btn ${activeTab === 'expenses' ? 'active' : ''}`}
+            onClick={() => setActiveTab('expenses')}
+          >
+            Expenses ({expenses.length})
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {activeTab === 'invoices' && (
+            <GlideSelect
+              size="sm"
+              value={statusFilter}
+              onChange={(val) => setStatusFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Invoice Status' },
+                { value: 'PAID', label: 'Paid' },
+                { value: 'PARTIAL', label: 'Partial' },
+                { value: 'ISSUED', label: 'Issued / Pending' },
+                { value: 'OVERDUE', label: 'Overdue' },
+              ]}
+              ariaLabel="Filter invoices by status"
+            />
+          )}
+          {activeTab === 'expenses' && (
+            <GlideSelect
+              size="sm"
+              value={expenseCategoryFilter}
+              onChange={(val) => setExpenseCategoryFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Categories' },
+                ...Array.from(new Set(expenses.map((e) => e.category).filter(Boolean))).map((c: string) => ({
+                  value: c,
+                  label: c,
+                })),
+              ]}
+              ariaLabel="Filter expenses by category"
+            />
+          )}
+          <GlideSelect
+            size="sm"
+            value={dateRange}
+            onChange={(val) => setDateRange(val)}
+            options={DATE_RANGE_OPTIONS}
+            ariaLabel="Filter ledger by date"
+          />
+        </div>
       </div>
 
       {/* TAB TABLES */}
       {activeTab === 'invoices' && (
         <DataTable
           columns={invoiceColumns}
-          data={invoices}
+          data={invoices.filter(
+            (inv) =>
+              (statusFilter === 'ALL' || inv.status === statusFilter) &&
+              matchesDateRange(inv.issueDate || inv.createdAt, dateRange)
+          )}
           searchPlaceholder="Search invoices by number, customer..."
           searchKeys={['invoiceNumber']}
           pageSize={10}
@@ -651,7 +841,7 @@ export default function FinanceHubPage() {
       {activeTab === 'payments' && (
         <DataTable
           columns={paymentColumns}
-          data={payments}
+          data={payments.filter((p) => matchesDateRange(p.paymentDate || p.createdAt, dateRange))}
           searchPlaceholder="Search payments by receipt, reference, customer..."
           searchKeys={['paymentCode', 'referenceNumber']}
           pageSize={10}
@@ -661,7 +851,11 @@ export default function FinanceHubPage() {
       {activeTab === 'expenses' && (
         <DataTable
           columns={expenseColumns}
-          data={expenses}
+          data={expenses.filter(
+            (ex) =>
+              (expenseCategoryFilter === 'ALL' || ex.category === expenseCategoryFilter) &&
+              matchesDateRange(ex.expenseDate || ex.createdAt, dateRange)
+          )}
           searchPlaceholder="Search expenses by description, supplier..."
           searchKeys={['description', 'supplierName', 'expenseCode']}
           pageSize={10}
@@ -912,17 +1106,19 @@ export default function FinanceHubPage() {
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 18 }}>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ color: 'var(--status-danger)' }}
-              onClick={() => {
+            <HoldButton
+              size="sm"
+              holdTime={1200}
+              doneLabel="Deleted"
+              title="Hold to delete invoice"
+              icon={<Trash2 size={13} />}
+              onHold={() => {
                 setIsEditInvoiceOpen(false);
-                handleDeleteInvoice(editInvoiceForm.id);
+                performDeleteInvoice(editInvoiceForm.id);
               }}
             >
-              <Trash2 size={13} style={{ marginRight: 6 }} /> Delete Invoice
-            </button>
+              Hold to Delete
+            </HoldButton>
 
             <div style={{ display: 'flex', gap: 10 }}>
               <button
@@ -1026,17 +1222,19 @@ export default function FinanceHubPage() {
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 18 }}>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ color: 'var(--status-danger)' }}
-              onClick={() => {
+            <HoldButton
+              size="sm"
+              holdTime={1200}
+              doneLabel="Deleted"
+              title="Hold to delete expense"
+              icon={<Trash2 size={13} />}
+              onHold={() => {
                 setIsEditExpenseOpen(false);
-                handleDeleteExpense(editExpenseForm.id);
+                performDeleteExpense(editExpenseForm.id);
               }}
             >
-              <Trash2 size={13} style={{ marginRight: 6 }} /> Delete Expense
-            </button>
+              Hold to Delete
+            </HoldButton>
 
             <div style={{ display: 'flex', gap: 10 }}>
               <button

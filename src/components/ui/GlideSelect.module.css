@@ -1,0 +1,216 @@
+@keyframes gs-swap {
+  from {
+    opacity: 0.6;
+    filter: blur(2px);
+  }
+}
+
+.root {
+  position: relative;
+  display: inline-block;
+}
+
+.fullWidth {
+  display: block;
+  width: 100%;
+}
+
+.root[data-disabled] {
+  opacity: 0.5;
+}
+
+.trigger {
+  position: relative;
+  margin: 0;
+  display: inline-flex;
+  cursor: pointer;
+  touch-action: manipulation;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border-default);
+  justify-content: space-between;
+  padding: 0 12px 0 14px;
+  min-width: min(148px, var(--gs-menu-w));
+  width: 100%;
+  box-shadow: var(--shadow-sm);
+  line-height: 1;
+  font-weight: 600;
+  outline: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  font-family: inherit;
+  height: var(--gs-chip);
+  border-radius: var(--gs-radius);
+  background: var(--gs-surface);
+  color: var(--gs-text);
+  font-size: var(--gs-font);
+  transition: background-color 120ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1), border-color 140ms ease;
+}
+
+.trigger:hover:not(:disabled),
+.trigger[aria-expanded='true'] {
+  background: var(--gs-highlight);
+  border-color: var(--border-strong);
+}
+
+.trigger:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--accent-red-border);
+  outline-offset: 2px;
+}
+
+.trigger:disabled {
+  cursor: default;
+}
+
+.triggerLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.triggerLabel[data-empty] {
+  opacity: 0.6;
+}
+
+.root[data-swap] .triggerLabel {
+  animation: gs-swap 160ms ease;
+}
+
+.chevron {
+  display: inline-flex;
+  color: var(--text-muted);
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  flex-shrink: 0;
+}
+
+.trigger[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
+}
+
+.menu {
+  position: absolute;
+  z-index: 90;
+  min-width: 100%;
+  width: var(--gs-menu-w);
+  padding: 5px;
+  border-radius: var(--gs-radius);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-float);
+  transform-origin: var(--gs-origin);
+  opacity: 0;
+  transform: scale(0.95);
+  transition:
+    opacity var(--gs-pop) cubic-bezier(0.23, 1, 0.32, 1),
+    transform var(--gs-pop) cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.menu[data-state='open'] {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.menu[data-state='closed'] {
+  pointer-events: none;
+  transition-duration: var(--gs-pop-out);
+}
+
+.menu[data-side='bottom'] {
+  top: calc(100% + 6px);
+}
+
+.menu[data-side='top'] {
+  bottom: calc(100% + 6px);
+}
+
+.menu[data-align='left'] {
+  left: 0;
+}
+
+.menu[data-align='right'] {
+  right: 0;
+}
+
+.list {
+  position: relative;
+  display: grid;
+  touch-action: none;
+  gap: 1px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.pill {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  opacity: 0;
+  height: var(--gs-row);
+  border-radius: var(--gs-inner-radius);
+  background: var(--gs-highlight);
+  transition:
+    transform var(--gs-glide) cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 150ms ease;
+}
+
+.option {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 10px;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  height: var(--gs-row);
+  border-radius: var(--gs-inner-radius);
+  color: var(--gs-text);
+  font-size: var(--gs-font);
+  transition: background-color 150ms ease;
+}
+
+.option[aria-selected='true'] {
+  background: var(--accent-red-subtle);
+}
+
+.list[data-live] .option[aria-selected='true'] {
+  background: transparent;
+}
+
+.optionLabel {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.optionTag {
+  flex-shrink: 0;
+  background: var(--bg-pill);
+  border-radius: 5px;
+  padding: 2px 6px;
+  line-height: 1.2;
+  color: var(--text-muted);
+  font-size: calc(var(--gs-font) - 2px);
+}
+
+.tick {
+  display: inline-flex;
+  flex-shrink: 0;
+  visibility: hidden;
+  color: var(--gs-accent);
+}
+
+.tick[data-on] {
+  visibility: visible;
+}

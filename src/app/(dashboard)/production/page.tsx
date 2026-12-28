@@ -21,8 +21,11 @@ import {
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { KPICard } from '@/components/ui/KPICard';
 import { Modal } from '@/components/ui/Modal';
+import HoldButton from '@/components/ui/HoldButton';
+import GlideSelect from '@/components/ui/GlideSelect';
 import { formatCurrency, calculateFailureRate } from '@/lib/calculations';
 import { DEFECT_CATALOG } from '@/lib/constants';
+import { DATE_RANGE_OPTIONS, matchesDateRange } from '@/lib/dateFilters';
 
 export default function ProductionBoardPage() {
   const router = useRouter();
@@ -30,6 +33,9 @@ export default function ProductionBoardPage() {
   const [printers, setPrinters] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [printerFilter, setPrinterFilter] = useState('ALL');
+  const [priorityFilter, setPriorityFilter] = useState('ALL');
+  const [dateRange, setDateRange] = useState('ALL');
 
   // Complete Modal
   const [selectedJob, setSelectedJob] = useState<any | null>(null);
@@ -166,8 +172,7 @@ export default function ProductionBoardPage() {
     }
   };
 
-  const handleDeleteJob = async (id: string, jobCode: string) => {
-    if (!confirm(`Are you sure you want to delete print job ${jobCode}?`)) return;
+  const performDeleteJob = async (id: string) => {
     try {
       const res = await fetch(`/api/production/jobs/${id}`, { method: 'DELETE' });
       if (res.ok) {
@@ -181,6 +186,11 @@ export default function ProductionBoardPage() {
     }
   };
 
+  const handleDeleteJob = async (id: string, jobCode: string) => {
+    if (!confirm(`Are you sure you want to delete print job ${jobCode}?`)) return;
+    await performDeleteJob(id);
+  };
+
   // KPIs
   const printingJobs = jobs.filter((j) => j.status === 'PRINTING');
   const queuedJobs = jobs.filter((j) => ['QUEUED', 'SCHEDULED'].includes(j.status));
@@ -188,10 +198,13 @@ export default function ProductionBoardPage() {
   const failedJobs = jobs.filter((j) => j.status === 'FAILED');
   const failureRate = calculateFailureRate(failedJobs.length, jobs.length);
 
-  const filteredJobs =
-    statusFilter === 'ALL'
-      ? jobs
-      : jobs.filter((j) => j.status === statusFilter);
+  const filteredJobs = jobs.filter((j) => {
+    const matchStatus = statusFilter === 'ALL' || j.status === statusFilter;
+    const matchPrinter = printerFilter === 'ALL' || j.printerId === printerFilter;
+    const matchPriority = priorityFilter === 'ALL' || (j.priority || 'MEDIUM') === priorityFilter;
+    const matchDate = matchesDateRange(j.createdAt || j.startedAt, dateRange);
+    return matchStatus && matchPrinter && matchPriority && matchDate;
+  });
 
   return (
     <div>
@@ -211,49 +224,133 @@ export default function ProductionBoardPage() {
         </Link>
       </div>
 
-      {/* KPI Cards */}
-      <div className="kpi-grid">
-        <KPICard
-          label="Printing Now"
-          value={printingJobs.length}
-          subtext="Active farm printing beds"
-          icon={Play}
-          accentColor="var(--status-purple)"
-        />
-        <KPICard
-          label="Queued / Scheduled"
-          value={queuedJobs.length}
-          subtext="Ready for printer assignment"
-          icon={Clock}
-          accentColor="var(--status-info)"
-        />
-        <KPICard
-          label="Completed Prints"
-          value={completedJobs.length}
-          subtext="Successfully manufactured"
-          icon={CheckCircle2}
-          accentColor="var(--status-success)"
-        />
-        <KPICard
-          label="Farm Failure Rate"
-          value={`${failureRate}%`}
-          subtext={`${failedJobs.length} failed prints recorded`}
-          icon={AlertTriangle}
-          accentColor={failureRate > 5 ? 'var(--status-danger)' : 'var(--status-success)'}
-        />
+      {/* MES STAGE PIPELINE + LIVE PRINTER FLEET ALLOCATION */}
+      <div className="dashboard-grid-analytics" style={{ marginBottom: 22 }}>
+        {/* Build Stage Cards */}
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Build Stage Pipeline</h3>
+              <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                Click any stage to filter the shop floor queue
+              </p>
+            </div>
+            <span className={`badge ${failureRate > 5 ? 'badge-danger' : 'badge-success'}`}>
+              Failure Rate: {failureRate}%
+            </span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: 10 }}>
+            {[
+              { id: 'PRINTING', label: 'Printing Now', count: printingJobs.length, color: 'var(--status-purple)' },
+              { id: 'QUEUED', label: 'Queued', count: queuedJobs.length, color: 'var(--status-info)' },
+              { id: 'COMPLETED', label: 'Completed', count: completedJobs.length, color: 'var(--status-success)' },
+              { id: 'FAILED', label: 'Failed', count: failedJobs.length, color: 'var(--status-danger)' },
+            ].map((st) => {
+              const active = statusFilter === st.id;
+              const pct = jobs.length > 0 ? Math.round((st.count / jobs.length) * 100) : 0;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setStatusFilter(active ? 'ALL' : st.id)}
+                  style={{
+                    textAlign: 'left',
+                    padding: '12px 14px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: active ? `1px solid ${st.color}` : '1px solid var(--border-subtle)',
+                    backgroundColor: active ? 'var(--accent-red-subtle)' : 'var(--bg-surface-elevated)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>{st.label}</div>
+                  <div style={{ fontSize: 22, fontWeight: 800, color: st.color, margin: '4px 0' }}>{st.count}</div>
+                  <div style={{ height: 5, borderRadius: 999, backgroundColor: 'var(--chart-track)', overflow: 'hidden' }}>
+                    <div style={{ width: `${pct}%`, height: '100%', backgroundColor: st.color, borderRadius: 999 }} />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Live Fleet Allocation Strip */}
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Farm Allocation</h3>
+            <Link href="/printers" style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent-red)', textDecoration: 'none' }}>
+              Printers →
+            </Link>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {printers.slice(0, 4).map((p) => (
+              <div
+                key={p.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '8px 12px',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: 'var(--bg-surface-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                  fontSize: 12.5,
+                }}
+              >
+                <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{p.name}</span>
+                <StatusBadge status={p.status} />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="tabs-container">
-        {['ALL', 'PRINTING', 'QUEUED', 'COMPLETED', 'FAILED'].map((st) => (
-          <button
-            key={st}
-            className={`tab-btn ${statusFilter === st ? 'active' : ''}`}
-            onClick={() => setStatusFilter(st)}
-          >
-            {st === 'ALL' ? `All Jobs (${jobs.length})` : `${st} (${jobs.filter((j) => j.status === st).length})`}
-          </button>
-        ))}
+      {/* Filter Tabs + Printer / Priority / Date Filters */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
+        <div className="tabs-container" style={{ marginBottom: 0 }}>
+          {['ALL', 'PRINTING', 'QUEUED', 'COMPLETED', 'FAILED'].map((st) => (
+            <button
+              key={st}
+              className={`tab-btn ${statusFilter === st ? 'active' : ''}`}
+              onClick={() => setStatusFilter(st)}
+            >
+              {st === 'ALL' ? `All Jobs (${jobs.length})` : `${st} (${jobs.filter((j) => j.status === st).length})`}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <GlideSelect
+            size="sm"
+            value={printerFilter}
+            onChange={(val) => setPrinterFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Printers' },
+              ...printers.map((p) => ({ value: p.id, label: p.name })),
+            ]}
+            ariaLabel="Filter jobs by printer"
+          />
+          <GlideSelect
+            size="sm"
+            value={priorityFilter}
+            onChange={(val) => setPriorityFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Priorities' },
+              { value: 'URGENT', label: 'Urgent' },
+              { value: 'HIGH', label: 'High' },
+              { value: 'MEDIUM', label: 'Medium' },
+              { value: 'LOW', label: 'Low' },
+            ]}
+            ariaLabel="Filter jobs by priority"
+          />
+          <GlideSelect
+            size="sm"
+            value={dateRange}
+            onChange={(val) => setDateRange(val)}
+            options={DATE_RANGE_OPTIONS}
+            ariaLabel="Filter jobs by date"
+          />
+        </div>
       </div>
 
       {/* JOBS LIST GRID */}
@@ -394,14 +491,16 @@ export default function ProductionBoardPage() {
                 >
                   <Edit2 size={13} />
                 </button>
-                <button
-                  title="Delete Job"
-                  onClick={() => handleDeleteJob(job.id, job.jobCode)}
-                  className="btn btn-secondary btn-sm"
-                  style={{ padding: '4px 6px', color: 'var(--accent-red)' }}
+                <HoldButton
+                  size="xs"
+                  holdTime={1100}
+                  doneLabel="Deleted"
+                  title="Hold to delete job"
+                  icon={<Trash2 size={12} />}
+                  onHold={() => performDeleteJob(job.id)}
                 >
-                  <Trash2 size={13} />
-                </button>
+                  Del
+                </HoldButton>
               </div>
             </div>
           ))

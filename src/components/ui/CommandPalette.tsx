@@ -199,7 +199,7 @@ export function CommandPalette({ isOpen, onClose, onOpenQuickAdd }: CommandPalet
           }}
         >
           <span>Use <strong>Ctrl+K</strong> anywhere to open</span>
-          <span>PrintXO BOS</span>
+          <span>LAYERS 3D BOS</span>
         </div>
       </div>
     </div>

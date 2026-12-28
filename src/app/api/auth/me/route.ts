@@ -22,6 +22,11 @@ export async function GET() {
       name: payload.name,
       email: payload.email,
       role: payload.role,
+      allowedModules: payload.allowedModules || (payload.role === 'OWNER' ? ['ALL'] : ['overview']),
+      canEdit: payload.canEdit !== undefined ? payload.canEdit : true,
+      canDelete: payload.canDelete !== undefined ? payload.canDelete : payload.role === 'OWNER',
+      canViewFinancials: payload.canViewFinancials !== undefined ? payload.canViewFinancials : payload.role === 'OWNER',
+      authProvider: payload.authProvider || 'PASSWORD',
     },
   });
 }

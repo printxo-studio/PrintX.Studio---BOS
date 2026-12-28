@@ -41,7 +41,7 @@ export function QuickAddModal({ isOpen, onClose }: QuickAddModalProps) {
     { id: 'customer', title: 'New Customer', icon: UserCheck, desc: 'Add B2B / client record with GSTIN', color: '#10b981' },
     { id: 'quote', title: 'New Quotation', icon: FileText, desc: 'Calculate pricing & build quote PDF', color: '#f59e0b', directLink: '/quotes/new' },
     { id: 'order', title: 'New Order', icon: ShoppingBag, desc: 'Book direct manufacturing order', color: '#8b5cf6', directLink: '/orders/new' },
-    { id: 'printjob', title: 'New Print Job', icon: Cpu, desc: 'Queue slicer job to farm printer', color: '#e11d48', directLink: '/production/new-job' },
+    { id: 'printjob', title: 'New Print Job', icon: Cpu, desc: 'Queue slicer job to farm printer', color: '#DC143C', directLink: '/production/new-job' },
     { id: 'spool', title: 'Add Filament Spool', icon: Disc, desc: 'Record new spool batch & dry status', color: '#ec4899', directLink: '/filament' },
     { id: 'qc', title: 'Record QC Inspection', icon: ShieldCheck, desc: 'Dimension, finish & defect log', color: '#14b8a6', directLink: '/quality' },
     { id: 'complaint', title: 'Log Complaint / CAPA', icon: AlertCircle, desc: 'Customer issue & 5-Why root cause', color: '#ef4444', directLink: '/quality' },

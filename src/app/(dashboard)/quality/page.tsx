@@ -31,8 +31,10 @@ import {
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { KPICard } from '@/components/ui/KPICard';
 import { Modal } from '@/components/ui/Modal';
+import GlideSelect from '@/components/ui/GlideSelect';
 import { formatCurrency, calculateFirstPassYield } from '@/lib/calculations';
 import { DEFECT_CATALOG } from '@/lib/constants';
+import { DATE_RANGE_OPTIONS, matchesDateRange } from '@/lib/dateFilters';
 
 export default function QualityTqmPage() {
   const [activeTab, setActiveTab] = useState<'INSPECTIONS' | 'DEFECTS' | 'COMPLAINTS' | 'CAPA'>('INSPECTIONS');
@@ -55,6 +57,7 @@ export default function QualityTqmPage() {
   // Filters
   const [stageFilter, setStageFilter] = useState('ALL');
   const [resultFilter, setResultFilter] = useState('ALL');
+  const [dateRange, setDateRange] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Modals
@@ -420,211 +423,180 @@ export default function QualityTqmPage() {
 
         <div style={{ display: 'flex', gap: 10 }}>
           {activeTab === 'INSPECTIONS' && (
-            <button
-              onClick={() => setIsAddQcOpen(true)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '9px 18px',
-                backgroundColor: 'var(--accent-red)',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: 13,
-                fontWeight: 600,
-                cursor: 'pointer',
-                boxShadow: '0 2px 10px var(--accent-red-glow)',
-              }}
-            >
-              <Plus size={16} />
+            <button onClick={() => setIsAddQcOpen(true)} className="btn btn-primary btn-sm">
+              <Plus size={15} />
               Log QC Inspection
             </button>
           )}
 
           {activeTab === 'COMPLAINTS' && (
-            <button
-              onClick={() => setIsAddComplaintOpen(true)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '9px 18px',
-                backgroundColor: 'var(--accent-red)',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: 13,
-                fontWeight: 600,
-                cursor: 'pointer',
-                boxShadow: '0 2px 10px var(--accent-red-glow)',
-              }}
-            >
-              <Plus size={16} />
+            <button onClick={() => setIsAddComplaintOpen(true)} className="btn btn-primary btn-sm">
+              <Plus size={15} />
               Log Customer Complaint
             </button>
           )}
 
           {activeTab === 'CAPA' && (
-            <button
-              onClick={() => setIsAddCapaOpen(true)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '9px 18px',
-                backgroundColor: 'var(--accent-red)',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: 13,
-                fontWeight: 600,
-                cursor: 'pointer',
-                boxShadow: '0 2px 10px var(--accent-red-glow)',
-              }}
-            >
-              <Plus size={16} />
+            <button onClick={() => setIsAddCapaOpen(true)} className="btn btn-primary btn-sm">
+              <Plus size={15} />
               Initiate CAPA Ticket
             </button>
           )}
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: 16,
-        }}
-      >
-        <KPICard
-          label="First Pass Yield (FPY)"
-          value={`${fpyRate}%`}
-          subtext={`${totalPassed} of ${inspections.length} passed first time`}
-          icon={ShieldCheck}
-        />
-        <KPICard
-          label="Total QC Inspections"
-          value={inspections.length}
-          subtext="Certified shop floor checks"
-          icon={CheckCircle2}
-        />
-        <KPICard
-          label="Logged Defects & Scrap"
-          value={formatCurrency(defectStats.totalScrapCost)}
-          subtext={`${defectStats.totalDefects} scrap incidents tracked`}
-          icon={AlertTriangle}
-        />
-        <KPICard
-          label="Open Complaints / CAPA"
-          value={`${openComplaints} / ${activeCapas}`}
-          subtext="Active corrective action tracks"
-          icon={Workflow}
-        />
+      {/* TQM ASSURANCE HERO */}
+      <div className="dashboard-grid-analytics">
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>First Pass Yield (FPY) &amp; Quality Gate</h3>
+              <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                {totalPassed} of {inspections.length} build plates passed initial QC inspection
+              </p>
+            </div>
+            <span style={{ fontSize: 28, fontWeight: 800, color: fpyRate >= 90 ? 'var(--status-success)' : 'var(--status-warning)' }}>
+              {fpyRate}%
+            </span>
+          </div>
+          <div style={{ height: 10, borderRadius: 999, backgroundColor: 'var(--chart-track)', overflow: 'hidden' }}>
+            <div
+              style={{
+                width: `${fpyRate}%`,
+                height: '100%',
+                backgroundColor: fpyRate >= 90 ? 'var(--status-success)' : 'var(--status-warning)',
+                borderRadius: 999,
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="card" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div style={{ padding: '10px 12px', borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--bg-surface-elevated)', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Scrap / Defect Loss</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--accent-red)', marginTop: 2 }}>{formatCurrency(defectStats.totalScrapCost)}</div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{defectStats.totalDefects} defects</div>
+          </div>
+          <div style={{ padding: '10px 12px', borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--bg-surface-elevated)', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Open Complaints / CAPA</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>{openComplaints} / {activeCapas}</div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Active tracks</div>
+          </div>
+        </div>
       </div>
 
       {/* Navigation Tabs */}
-      <div
-        style={{
-          display: 'flex',
-          borderBottom: '1px solid var(--border-subtle)',
-          gap: 24,
-        }}
-      >
+      <div className="tabs-container" style={{ marginBottom: 0 }}>
         <button
           onClick={() => setActiveTab('INSPECTIONS')}
-          style={{
-            padding: '12px 0',
-            backgroundColor: 'transparent',
-            border: 'none',
-            borderBottom: `2px solid ${activeTab === 'INSPECTIONS' ? 'var(--accent-red)' : 'transparent'}`,
-            color: activeTab === 'INSPECTIONS' ? 'var(--text-primary)' : 'var(--text-secondary)',
-            fontSize: 14,
-            fontWeight: 700,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-          }}
+          className={`tab-btn ${activeTab === 'INSPECTIONS' ? 'active' : ''}`}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}
         >
-          <FileCheck size={16} />
+          <FileCheck size={14} />
           QC Inspections ({inspections.length})
         </button>
 
         <button
           onClick={() => setActiveTab('DEFECTS')}
-          style={{
-            padding: '12px 0',
-            backgroundColor: 'transparent',
-            border: 'none',
-            borderBottom: `2px solid ${activeTab === 'DEFECTS' ? 'var(--accent-red)' : 'transparent'}`,
-            color: activeTab === 'DEFECTS' ? 'var(--text-primary)' : 'var(--text-secondary)',
-            fontSize: 14,
-            fontWeight: 700,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-          }}
+          className={`tab-btn ${activeTab === 'DEFECTS' ? 'active' : ''}`}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}
         >
-          <BarChart3 size={16} />
+          <BarChart3 size={14} />
           Defect Pareto Analytics
         </button>
 
         <button
           onClick={() => setActiveTab('COMPLAINTS')}
-          style={{
-            padding: '12px 0',
-            backgroundColor: 'transparent',
-            border: 'none',
-            borderBottom: `2px solid ${activeTab === 'COMPLAINTS' ? 'var(--accent-red)' : 'transparent'}`,
-            color: activeTab === 'COMPLAINTS' ? 'var(--text-primary)' : 'var(--text-secondary)',
-            fontSize: 14,
-            fontWeight: 700,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-          }}
+          className={`tab-btn ${activeTab === 'COMPLAINTS' ? 'active' : ''}`}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}
         >
-          <MessageSquareWarning size={16} />
+          <MessageSquareWarning size={14} />
           Customer Complaints ({complaints.length})
         </button>
 
         <button
           onClick={() => setActiveTab('CAPA')}
-          style={{
-            padding: '12px 0',
-            backgroundColor: 'transparent',
-            border: 'none',
-            borderBottom: `2px solid ${activeTab === 'CAPA' ? 'var(--accent-red)' : 'transparent'}`,
-            color: activeTab === 'CAPA' ? 'var(--text-primary)' : 'var(--text-secondary)',
-            fontSize: 14,
-            fontWeight: 700,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-          }}
+          className={`tab-btn ${activeTab === 'CAPA' ? 'active' : ''}`}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}
         >
-          <Workflow size={16} />
+          <Workflow size={14} />
           CAPA 8D Problem Solving ({capas.length})
         </button>
       </div>
 
       {/* TAB 1: QC INSPECTIONS */}
-      {activeTab === 'INSPECTIONS' && (
+      {activeTab === 'INSPECTIONS' && (() => {
+        const filteredInspections = inspections.filter((i) => {
+          const q = searchQuery.toLowerCase();
+          const matchSearch =
+            !q ||
+            i.qcCode?.toLowerCase().includes(q) ||
+            i.specification?.toLowerCase().includes(q) ||
+            i.inspector?.toLowerCase().includes(q) ||
+            i.defectType?.toLowerCase().includes(q);
+          const matchStage = stageFilter === 'ALL' || i.inspectionStage === stageFilter;
+          const matchResult = resultFilter === 'ALL' || i.result === resultFilter;
+          const matchDate = matchesDateRange(i.inspectionDate || i.createdAt, dateRange);
+          return matchSearch && matchStage && matchResult && matchDate;
+        });
+        return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Table */}
+          {/* QC Filter Bar */}
           <div
+            className="card"
             style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-md)',
-              overflow: 'hidden',
+              padding: '12px 16px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 12,
             }}
           >
+            <input
+              type="text"
+              className="form-control"
+              placeholder="Search QC code, specification, inspector, defect..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{ maxWidth: 300, height: 34, fontSize: 13 }}
+            />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <GlideSelect
+                size="sm"
+                value={stageFilter}
+                onChange={(val) => setStageFilter(val)}
+                options={[
+                  { value: 'ALL', label: 'All Stages' },
+                  { value: 'FIRST_ARTICLE', label: 'First Article' },
+                  { value: 'IN_PROCESS', label: 'In-Process' },
+                  { value: 'FINAL', label: 'Final QC' },
+                ]}
+                ariaLabel="Filter QC by stage"
+              />
+              <GlideSelect
+                size="sm"
+                value={resultFilter}
+                onChange={(val) => setResultFilter(val)}
+                options={[
+                  { value: 'ALL', label: 'All Results' },
+                  { value: 'PASSED', label: 'Passed' },
+                  { value: 'FAILED', label: 'Failed' },
+                ]}
+                ariaLabel="Filter QC by result"
+              />
+              <GlideSelect
+                size="sm"
+                value={dateRange}
+                onChange={(val) => setDateRange(val)}
+                options={DATE_RANGE_OPTIONS}
+                ariaLabel="Filter QC by date"
+              />
+            </div>
+          </div>
+
+          {/* Table */}
+          <div className="table-container">
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                 <thead>
@@ -647,14 +619,14 @@ export default function QualityTqmPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {inspections.length === 0 ? (
+                  {filteredInspections.length === 0 ? (
                     <tr>
                       <td colSpan={8} style={{ padding: 32, textAlign: 'center', color: 'var(--text-tertiary)' }}>
-                        No QC inspections recorded yet.
+                        No QC inspections match your active filters.
                       </td>
                     </tr>
                   ) : (
-                    inspections.map((i) => (
+                    filteredInspections.map((i) => (
                       <tr
                         key={i.id}
                         style={{
@@ -789,7 +761,8 @@ export default function QualityTqmPage() {
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* TAB 2: DEFECT PARETO ANALYTICS */}
       {activeTab === 'DEFECTS' && (

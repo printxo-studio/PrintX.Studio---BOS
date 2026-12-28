@@ -24,7 +24,9 @@ import {
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { KPICard } from '@/components/ui/KPICard';
 import { Modal } from '@/components/ui/Modal';
+import GlideSelect from '@/components/ui/GlideSelect';
 import { formatCurrency } from '@/lib/calculations';
+import { DATE_RANGE_OPTIONS, matchesDateRange } from '@/lib/dateFilters';
 
 const CATEGORIES = [
   { id: 'ALL', name: 'All Categories' },
@@ -52,6 +54,8 @@ export default function InventoryPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [supplierFilter, setSupplierFilter] = useState('ALL');
+  const [dateRange, setDateRange] = useState('ALL');
 
   // Modals
   const [isAddItemOpen, setIsAddItemOpen] = useState(false);
@@ -315,14 +319,16 @@ export default function InventoryPage() {
     }
   };
 
-  // Filtered by Search
+  // Filtered by Search, Supplier & Date
   const filteredItems = items.filter((item) => {
     const matchesSearch =
       item.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
       item.itemName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (item.storageLocation && item.storageLocation.toLowerCase().includes(searchQuery.toLowerCase())) ||
       (item.supplier && item.supplier.name.toLowerCase().includes(searchQuery.toLowerCase()));
-    return matchesSearch;
+    const matchesSupplier = supplierFilter === 'ALL' || item.supplierId === supplierFilter;
+    const matchesDate = matchesDateRange(item.updatedAt || item.createdAt, dateRange);
+    return matchesSearch && matchesSupplier && matchesDate;
   });
 
   const criticalItems = items.filter((i) => i.status === 'CRITICAL' || i.status === 'OUT_OF_STOCK');
@@ -554,47 +560,46 @@ export default function InventoryPage() {
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Filter size={15} color="var(--text-tertiary)" />
-            <select
+            <GlideSelect
+              size="sm"
+              menuWidth={220}
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-sm)',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-                padding: '6px 10px',
-                outline: 'none',
-              }}
-            >
-              {CATEGORIES.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-
-            <select
+              onChange={(val) => setCategoryFilter(val)}
+              options={CATEGORIES.map((c) => ({ value: c.id, label: c.name }))}
+              ariaLabel="Filter inventory by category"
+            />
+            <GlideSelect
+              size="sm"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-sm)',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-                padding: '6px 10px',
-                outline: 'none',
-              }}
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="IN_STOCK">In Stock</option>
-              <option value="LOW_STOCK">Low Stock</option>
-              <option value="CRITICAL">Critical</option>
-              <option value="OUT_OF_STOCK">Out of Stock</option>
-            </select>
+              onChange={(val) => setStatusFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Statuses' },
+                { value: 'IN_STOCK', label: 'In Stock' },
+                { value: 'LOW_STOCK', label: 'Low Stock' },
+                { value: 'CRITICAL', label: 'Critical' },
+                { value: 'OUT_OF_STOCK', label: 'Out of Stock' },
+              ]}
+              ariaLabel="Filter inventory by stock status"
+            />
+            <GlideSelect
+              size="sm"
+              value={supplierFilter}
+              onChange={(val) => setSupplierFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Suppliers' },
+                ...suppliers.map((s) => ({ value: s.id, label: s.name })),
+              ]}
+              ariaLabel="Filter inventory by supplier"
+            />
+            <GlideSelect
+              size="sm"
+              value={dateRange}
+              onChange={(val) => setDateRange(val)}
+              options={DATE_RANGE_OPTIONS}
+              ariaLabel="Filter inventory by date"
+            />
           </div>
         </div>
 

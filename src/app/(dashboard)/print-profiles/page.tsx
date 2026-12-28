@@ -20,10 +20,16 @@ import {
   Edit2,
   Trash2,
   FileCode2,
+  LayoutGrid,
+  FolderOpen,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { KPICard } from '@/components/ui/KPICard';
 import { Modal } from '@/components/ui/Modal';
+import GlideSelect from '@/components/ui/GlideSelect';
+import HoldButton from '@/components/ui/HoldButton';
+import { FolderDeck, FolderGroup } from '@/components/ui/FolderDeck';
+import { DATE_RANGE_OPTIONS, matchesDateRange } from '@/lib/dateFilters';
 
 export default function PrintProfilesPage() {
   const [profiles, setProfiles] = useState<any[]>([]);
@@ -33,6 +39,9 @@ export default function PrintProfilesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [materialFilter, setMaterialFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [slicerFilter, setSlicerFilter] = useState('ALL');
+  const [dateRange, setDateRange] = useState('ALL');
+  const [viewMode, setViewMode] = useState<'cards' | 'folder'>('cards');
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -139,14 +148,18 @@ export default function PrintProfilesPage() {
     }
   };
 
-  const handleDeleteProfile = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this profile?')) return;
+  const performDeleteProfile = async (id: string) => {
     try {
       const res = await fetch(`/api/print-profiles/${id}`, { method: 'DELETE' });
       if (res.ok) loadProfiles();
     } catch (err) {
       console.error(err);
     }
+  };
+
+  const handleDeleteProfile = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this profile?')) return;
+    await performDeleteProfile(id);
   };
 
   // KPIs
@@ -158,7 +171,9 @@ export default function PrintProfilesPage() {
       : 100;
   const materialsList = Array.from(new Set(profiles.map((p) => p.material)));
 
-  // Filtered by Search
+  const slicersList = Array.from(new Set(profiles.map((p) => p.slicerName).filter(Boolean))) as string[];
+
+  // Filtered by Search, Slicer & Date
   const filteredProfiles = profiles.filter((p) => {
     const q = searchQuery.toLowerCase();
     const matchesSearch =
@@ -167,7 +182,9 @@ export default function PrintProfilesPage() {
       p.printerModel.toLowerCase().includes(q) ||
       p.material.toLowerCase().includes(q) ||
       p.slicerName.toLowerCase().includes(q);
-    return matchesSearch;
+    const matchesSlicer = slicerFilter === 'ALL' || p.slicerName === slicerFilter;
+    const matchesDate = matchesDateRange(p.updatedAt || p.createdAt, dateRange);
+    return matchesSearch && matchesSlicer && matchesDate;
   });
 
   return (
@@ -215,7 +232,25 @@ export default function PrintProfilesPage() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className="pill-group">
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={`pill-btn ${viewMode === 'cards' ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            >
+              <LayoutGrid size={13} /> Cards
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('folder')}
+              className={`pill-btn ${viewMode === 'folder' ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            >
+              <FolderOpen size={13} /> Folders
+            </button>
+          </div>
           <button
             onClick={() => setIsAddModalOpen(true)}
             style={{
@@ -318,48 +353,52 @@ export default function PrintProfilesPage() {
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Filter size={15} color="var(--text-tertiary)" />
-            <select
+            <GlideSelect
+              size="sm"
               value={materialFilter}
-              onChange={(e) => setMaterialFilter(e.target.value)}
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-sm)',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-                padding: '6px 10px',
-                outline: 'none',
-              }}
-            >
-              <option value="ALL">All Materials</option>
-              {materialsList.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setMaterialFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Materials' },
+                ...materialsList.map((m) => ({ value: m, label: m })),
+              ]}
+              ariaLabel="Filter by material"
+            />
 
-            <select
+            <GlideSelect
+              size="sm"
+              menuWidth={196}
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-sm)',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-                padding: '6px 10px',
-                outline: 'none',
-              }}
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="PRODUCTION">Production Certified</option>
-              <option value="APPROVED">Approved</option>
-              <option value="TESTING">Testing</option>
-              <option value="DRAFT">Draft</option>
-            </select>
+              onChange={(val) => setStatusFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Statuses' },
+                { value: 'PRODUCTION', label: 'Production Certified' },
+                { value: 'APPROVED', label: 'Approved' },
+                { value: 'TESTING', label: 'Testing' },
+                { value: 'DRAFT', label: 'Draft' },
+              ]}
+              ariaLabel="Filter by certification status"
+            />
+
+            <GlideSelect
+              size="sm"
+              value={slicerFilter}
+              onChange={(val) => setSlicerFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Slicers' },
+                ...slicersList.map((s) => ({ value: s, label: s })),
+              ]}
+              ariaLabel="Filter by slicer"
+            />
+
+            <GlideSelect
+              size="sm"
+              value={dateRange}
+              onChange={(val) => setDateRange(val)}
+              options={DATE_RANGE_OPTIONS}
+              ariaLabel="Filter profiles by date"
+            />
           </div>
         </div>
 
@@ -368,7 +407,62 @@ export default function PrintProfilesPage() {
         </div>
       </div>
 
-      {/* Profiles Grid / Cards */}
+      {/* Profiles Grid / Cards or Folder View */}
+      {viewMode === 'folder' ? (
+        <FolderDeck
+          folderSize={1.22}
+          variant="glass"
+          emptyMessage="No print profiles match the selected filters."
+          groups={(() => {
+            const mats = Array.from(new Set(filteredProfiles.map((p) => p.material || 'PLA')));
+            return mats.map((mat, idx) => {
+              const rows = filteredProfiles.filter((p) => (p.material || 'PLA') === mat);
+              return {
+                id: mat,
+                label: `${mat} (${rows.length})`,
+                color: ['#DC143C', '#2563EB', '#059669', '#D97706', '#7C3AED'][idx % 5],
+                records: rows.map((p) => ({
+                  id: p.id,
+                  code: `${p.profileCode} • v${p.version}`,
+                  title: p.name,
+                  subtitle: `${p.printerModel} • ${p.slicerName}`,
+                  badge: p.status,
+                  secondaryBadge: p.material,
+                  details: [
+                    { label: 'Layer / Infill', value: `${p.layerHeight}mm • ${p.infillPercent}% ${p.infillPattern}` },
+                    { label: 'Temps', value: `${p.nozzleTemp}°C / ${p.bedTemp}°C` },
+                    { label: 'Speed / Nozzle', value: `${p.printSpeed}mm/s • ${p.nozzleSize}mm` },
+                  ],
+                  progress: {
+                    percent: Math.min(100, Math.max(0, Number(p.successRate || 100))),
+                    color: Number(p.successRate || 100) >= 90 ? '#059669' : '#D97706',
+                    label: 'First Pass Yield',
+                  },
+                  metricPrimary: `${p.successRate}% Yield`,
+                  metricSecondary: `${p.successfulPrints || 0}/${p.totalPrints || 0} jobs`,
+                  accent: 'var(--accent-red)',
+                  actions: [
+                    {
+                      label: 'Params',
+                      variant: 'primary' as const,
+                      onClick: () => {
+                        setSelectedProfile(p);
+                        setIsDetailModalOpen(true);
+                      },
+                    },
+                    { label: 'Edit', variant: 'secondary' as const, onClick: () => handleOpenEditProfile(p) },
+                    { label: 'Del', variant: 'danger' as const, onClick: () => handleDeleteProfile(p.id) },
+                  ],
+                  onOpen: () => {
+                    setSelectedProfile(p);
+                    setIsDetailModalOpen(true);
+                  },
+                })),
+              } as FolderGroup;
+            });
+          })()}
+        />
+      ) : (
       <div
         style={{
           display: 'grid',
@@ -546,24 +640,22 @@ export default function PrintProfilesPage() {
                 >
                   <Edit2 size={14} />
                 </button>
-                <button
-                  onClick={() => handleDeleteProfile(p.id)}
-                  style={{
-                    padding: '6px 8px',
-                    backgroundColor: 'transparent',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: 4,
-                    color: 'var(--accent-red)',
-                    cursor: 'pointer',
-                  }}
+                <HoldButton
+                  size="xs"
+                  holdTime={1100}
+                  doneLabel="Deleted"
+                  title="Hold to delete profile"
+                  icon={<Trash2 size={12} />}
+                  onHold={() => performDeleteProfile(p.id)}
                 >
-                  <Trash2 size={14} />
-                </button>
+                  Del
+                </HoldButton>
               </div>
             </div>
           ))
         )}
       </div>
+      )}
 
       {/* CREATE PROFILE MODAL */}
       <Modal

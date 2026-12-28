@@ -50,7 +50,7 @@ export default function ErrorBoundary({
         {error?.digest && (
           <div
             style={{
-              background: 'var(--bg-subtle, rgba(255,255,255,0.05))',
+              background: 'var(--bg-subtle)',
               padding: '8px 14px',
               borderRadius: 6,
               fontSize: 12,

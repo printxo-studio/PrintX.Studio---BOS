@@ -27,6 +27,8 @@ import {
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { KPICard } from '@/components/ui/KPICard';
 import { Modal } from '@/components/ui/Modal';
+import GlideSelect from '@/components/ui/GlideSelect';
+import { DATE_RANGE_OPTIONS, matchesDateRange } from '@/lib/dateFilters';
 
 const SOP_CATEGORIES = [
   { id: 'ALL', name: 'All Categories' },
@@ -48,6 +50,8 @@ export default function DocumentsPage() {
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [approvalFilter, setApprovalFilter] = useState('ALL');
+  const [dateRange, setDateRange] = useState('ALL');
 
   // Modals
   const [isAddSopOpen, setIsAddSopOpen] = useState(false);
@@ -290,7 +294,9 @@ export default function DocumentsPage() {
       s.title.toLowerCase().includes(q) ||
       s.purpose.toLowerCase().includes(q) ||
       s.category.toLowerCase().includes(q);
-    return matchesSearch;
+    const matchesApproval = approvalFilter === 'ALL' || (s.approvalStatus || 'APPROVED') === approvalFilter;
+    const matchesDate = matchesDateRange(s.updatedAt || s.createdAt, dateRange);
+    return matchesSearch && matchesApproval && matchesDate;
   });
 
   // KPIs
@@ -401,51 +407,23 @@ export default function DocumentsPage() {
       </div>
 
       {/* Tabs */}
-      <div
-        style={{
-          display: 'flex',
-          borderBottom: '1px solid var(--border-subtle)',
-          gap: 24,
-        }}
-      >
+      <div className="tabs-container" style={{ marginBottom: 0 }}>
         <button
           onClick={() => setActiveTab('SOPS')}
-          style={{
-            padding: '12px 0',
-            backgroundColor: 'transparent',
-            border: 'none',
-            borderBottom: `2px solid ${activeTab === 'SOPS' ? 'var(--accent-red)' : 'transparent'}`,
-            color: activeTab === 'SOPS' ? 'var(--text-primary)' : 'var(--text-secondary)',
-            fontSize: 14,
-            fontWeight: 700,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-          }}
+          className={`tab-btn ${activeTab === 'SOPS' ? 'active' : ''}`}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}
         >
-          <BookOpen size={16} />
+          <BookOpen size={14} />
           Standard Operating Procedures (SOPs)
         </button>
 
         <button
           onClick={() => setActiveTab('CAD_DOCS')}
-          style={{
-            padding: '12px 0',
-            backgroundColor: 'transparent',
-            border: 'none',
-            borderBottom: `2px solid ${activeTab === 'CAD_DOCS' ? 'var(--accent-red)' : 'transparent'}`,
-            color: activeTab === 'CAD_DOCS' ? 'var(--text-primary)' : 'var(--text-secondary)',
-            fontSize: 14,
-            fontWeight: 700,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-          }}
+          className={`tab-btn ${activeTab === 'CAD_DOCS' ? 'active' : ''}`}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}
         >
-          <FileCode2 size={16} />
-          CAD Registry & Technical Drawings
+          <FileCode2 size={14} />
+          CAD Registry &amp; Technical Drawings
         </button>
       </div>
 
@@ -497,27 +475,34 @@ export default function DocumentsPage() {
                 />
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <Filter size={15} color="var(--text-tertiary)" />
-                <select
+                <GlideSelect
+                  size="sm"
+                  menuWidth={210}
                   value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  style={{
-                    backgroundColor: 'var(--bg-canvas)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: 'var(--radius-sm)',
-                    color: 'var(--text-primary)',
-                    fontSize: 13,
-                    padding: '6px 10px',
-                    outline: 'none',
-                  }}
-                >
-                  {SOP_CATEGORIES.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setCategoryFilter(val)}
+                  options={SOP_CATEGORIES.map((c) => ({ value: c.id, label: c.name }))}
+                  ariaLabel="Filter SOP category"
+                />
+                <GlideSelect
+                  size="sm"
+                  value={approvalFilter}
+                  onChange={(val) => setApprovalFilter(val)}
+                  options={[
+                    { value: 'ALL', label: 'All Approvals' },
+                    { value: 'APPROVED', label: 'Approved' },
+                    { value: 'DRAFT', label: 'Draft' },
+                  ]}
+                  ariaLabel="Filter SOP approval"
+                />
+                <GlideSelect
+                  size="sm"
+                  value={dateRange}
+                  onChange={(val) => setDateRange(val)}
+                  options={DATE_RANGE_OPTIONS}
+                  ariaLabel="Filter SOP by date"
+                />
               </div>
             </div>
 

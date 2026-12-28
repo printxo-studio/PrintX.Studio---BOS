@@ -111,7 +111,8 @@ export function DataTable<T extends Record<string, any>>({
       </div>
 
       {/* Table */}
-      <table className="data-table">
+      <div style={{ width: '100%', overflowX: 'auto' }}>
+        <table className="data-table">
         <thead>
           <tr>
             {columns.map((col) => (
@@ -156,6 +157,7 @@ export function DataTable<T extends Record<string, any>>({
           )}
         </tbody>
       </table>
+      </div>
 
       {/* Pagination Footer */}
       <div

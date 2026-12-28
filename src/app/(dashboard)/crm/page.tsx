@@ -21,7 +21,10 @@ import {
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
 import { DataTable, Column } from '@/components/ui/DataTable';
+import HoldButton from '@/components/ui/HoldButton';
+import GlideSelect from '@/components/ui/GlideSelect';
 import { formatCurrency } from '@/lib/calculations';
+import { DATE_RANGE_OPTIONS, matchesDateRange } from '@/lib/dateFilters';
 
 const PIPELINE_STAGES = [
   { key: 'NEW', label: 'New Inquiries', color: 'var(--status-info)' },
@@ -37,6 +40,9 @@ export default function LeadsPage() {
   const router = useRouter();
   const [leads, setLeads] = useState<any[]>([]);
   const [viewMode, setViewMode] = useState<'kanban' | 'table'>('kanban');
+  const [priorityFilter, setPriorityFilter] = useState('ALL');
+  const [sourceFilter, setSourceFilter] = useState('ALL');
+  const [dateRange, setDateRange] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [selectedLead, setSelectedLead] = useState<any | null>(null);
   const [isNewLeadOpen, setIsNewLeadOpen] = useState(false);
@@ -185,8 +191,7 @@ export default function LeadsPage() {
     }
   };
 
-  const handleDeleteLead = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this lead?')) return;
+  const performDeleteLead = async (id: string) => {
     try {
       const res = await fetch(`/api/crm/leads/${id}`, { method: 'DELETE' });
       if (res.ok) {
@@ -196,6 +201,11 @@ export default function LeadsPage() {
     } catch (err) {
       console.error('Delete failed:', err);
     }
+  };
+
+  const handleDeleteLead = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this lead?')) return;
+    await performDeleteLead(id);
   };
 
   // Table columns definition
@@ -301,14 +311,16 @@ export default function LeadsPage() {
           >
             <Edit2 size={13} />
           </button>
-          <button
-            onClick={() => handleDeleteLead(item.id)}
-            className="btn btn-ghost btn-sm"
-            style={{ padding: '3px 6px', color: 'var(--status-danger, #ef4444)' }}
-            title="Delete Lead"
+          <HoldButton
+            size="xs"
+            holdTime={1100}
+            doneLabel="Deleted"
+            title="Hold to delete lead"
+            icon={<Trash2 size={12} />}
+            onHold={() => performDeleteLead(item.id)}
           >
-            <Trash2 size={13} />
-          </button>
+            Del
+          </HoldButton>
           <button
             onClick={() => setSelectedLead(item)}
             className="btn btn-ghost btn-sm"
@@ -335,38 +347,57 @@ export default function LeadsPage() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <GlideSelect
+            size="sm"
+            value={priorityFilter}
+            onChange={(val) => setPriorityFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Priorities' },
+              { value: 'URGENT', label: 'Urgent' },
+              { value: 'HIGH', label: 'High' },
+              { value: 'MEDIUM', label: 'Medium' },
+              { value: 'LOW', label: 'Low' },
+            ]}
+            ariaLabel="Filter leads by priority"
+          />
+          <GlideSelect
+            size="sm"
+            value={sourceFilter}
+            onChange={(val) => setSourceFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Sources' },
+              { value: 'WEBSITE', label: 'Website' },
+              { value: 'REFERRAL', label: 'Referral' },
+              { value: 'WHATSAPP', label: 'WhatsApp' },
+              { value: 'INSTAGRAM', label: 'Instagram' },
+              { value: 'DIRECT', label: 'Direct' },
+            ]}
+            ariaLabel="Filter leads by source"
+          />
+          <GlideSelect
+            size="sm"
+            value={dateRange}
+            onChange={(val) => setDateRange(val)}
+            options={DATE_RANGE_OPTIONS}
+            ariaLabel="Filter leads by date"
+          />
+
           {/* View Toggle */}
-          <div
-            style={{
-              display: 'flex',
-              backgroundColor: 'var(--bg-surface-elevated)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-sm)',
-              padding: 2,
-            }}
-          >
+          <div className="pill-group">
             <button
               onClick={() => setViewMode('kanban')}
-              className="btn btn-ghost btn-sm"
-              style={{
-                backgroundColor: viewMode === 'kanban' ? 'var(--bg-card)' : 'transparent',
-                color: viewMode === 'kanban' ? 'var(--text-primary)' : 'var(--text-muted)',
-                padding: '4px 10px',
-              }}
+              className={`pill-btn ${viewMode === 'kanban' ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
             >
-              <LayoutGrid size={14} /> Pipeline
+              <LayoutGrid size={13} /> Pipeline
             </button>
             <button
               onClick={() => setViewMode('table')}
-              className="btn btn-ghost btn-sm"
-              style={{
-                backgroundColor: viewMode === 'table' ? 'var(--bg-card)' : 'transparent',
-                color: viewMode === 'table' ? 'var(--text-primary)' : 'var(--text-muted)',
-                padding: '4px 10px',
-              }}
+              className={`pill-btn ${viewMode === 'table' ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
             >
-              <List size={14} /> Table
+              <List size={13} /> Table
             </button>
           </div>
 
@@ -380,10 +411,18 @@ export default function LeadsPage() {
       </div>
 
       {/* Main View */}
-      {viewMode === 'table' ? (
+      {(() => {
+        const filteredLeads = leads.filter((l) => {
+          const matchPriority = priorityFilter === 'ALL' || l.priority === priorityFilter;
+          const matchSource = sourceFilter === 'ALL' || (l.source || 'WEBSITE') === sourceFilter;
+          const matchDate = matchesDateRange(l.createdAt, dateRange);
+          return matchPriority && matchSource && matchDate;
+        });
+
+        return viewMode === 'table' ? (
         <DataTable
           columns={columns}
-          data={leads}
+          data={filteredLeads}
           searchPlaceholder="Search leads by client name, company, requirement..."
           searchKeys={['name', 'company', 'requirement', 'leadCode', 'phone', 'email']}
           pageSize={10}
@@ -400,7 +439,7 @@ export default function LeadsPage() {
           }}
         >
           {PIPELINE_STAGES.map((stage) => {
-            const stageLeads = leads.filter((l) => l.status === stage.key);
+            const stageLeads = filteredLeads.filter((l) => l.status === stage.key);
             const totalStageBudget = stageLeads.reduce(
               (sum, l) => sum + (l.budget || 0),
               0
@@ -414,6 +453,7 @@ export default function LeadsPage() {
                   backgroundColor: 'var(--bg-card)',
                   border: '1px solid var(--border-subtle)',
                   borderRadius: 'var(--radius-md)',
+                  boxShadow: 'var(--shadow-card)',
                   display: 'flex',
                   flexDirection: 'column',
                   maxHeight: 'calc(100vh - 190px)',
@@ -582,21 +622,16 @@ export default function LeadsPage() {
                             >
                               <Edit2 size={12} />
                             </button>
-                            <button
-                              onClick={() => handleDeleteLead(lead.id)}
-                              style={{
-                                background: 'transparent',
-                                border: 'none',
-                                color: 'var(--status-danger, #ef4444)',
-                                padding: '2px 4px',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                              }}
-                              title="Delete Lead"
+                            <HoldButton
+                              size="xs"
+                              holdTime={1000}
+                              doneLabel="Gone"
+                              title="Hold to delete lead"
+                              icon={<Trash2 size={11} />}
+                              onHold={() => performDeleteLead(lead.id)}
                             >
-                              <Trash2 size={12} />
-                            </button>
+                              Del
+                            </HoldButton>
                             {stage.key !== 'WON' && (
                               <button
                                 onClick={() => handleConvertToCustomer(lead.id)}
@@ -637,7 +672,8 @@ export default function LeadsPage() {
             );
           })}
         </div>
-      )}
+        );
+      })()}
 
       {/* CREATE NEW LEAD MODAL */}
       <Modal
@@ -858,13 +894,16 @@ export default function LeadsPage() {
                 >
                   <Edit2 size={13} /> Edit Lead
                 </button>
-                <button
-                  onClick={() => handleDeleteLead(selectedLead.id)}
-                  className="btn btn-ghost btn-sm"
-                  style={{ color: 'var(--status-danger, #ef4444)' }}
+                <HoldButton
+                  size="sm"
+                  holdTime={1100}
+                  doneLabel="Deleted"
+                  title="Hold to delete lead"
+                  icon={<Trash2 size={13} />}
+                  onHold={() => performDeleteLead(selectedLead.id)}
                 >
-                  <Trash2 size={13} /> Delete
-                </button>
+                  Hold to Delete
+                </HoldButton>
               </div>
 
               <button

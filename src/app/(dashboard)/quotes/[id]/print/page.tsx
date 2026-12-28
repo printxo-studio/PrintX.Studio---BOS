@@ -97,7 +97,7 @@ export default function QuotePrintPage() {
             >
               <img
                 src={settings?.logoUrl || '/logo.png'}
-                alt="PrintX Studio"
+                alt="LAYERS 3D"
                 style={{ height: 52, width: 'auto', maxWidth: 200, objectFit: 'contain' }}
               />
             </div>
@@ -170,7 +170,7 @@ export default function QuotePrintPage() {
           </div>
           <div>
             <span style={{ color: '#64748b' }}>Prepared By:</span>{' '}
-            <strong>{quote.preparedBy || 'PrintXO Studio'}</strong>
+            <strong>{quote.preparedBy || 'LAYERS 3D Studio'}</strong>
           </div>
         </div>
       </div>
@@ -308,7 +308,7 @@ export default function QuotePrintPage() {
         </div>
 
         <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#0f172a' }}>PRINTXO Studio</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#171617' }}>{settings?.companyName || 'LAYERS 3D'}</div>
           <div style={{ marginTop: 32, borderTop: '1px solid #94a3b8', display: 'inline-block', width: 160 }}>
             Authorized Signatory
           </div>

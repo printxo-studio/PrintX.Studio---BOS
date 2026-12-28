@@ -3,8 +3,8 @@
 // =========================================================
 
 export const COMPANY_DETAILS = {
-  name: 'PrintX Studio',
-  legalName: 'PrintX Studio',
+  name: 'LAYERS 3D',
+  legalName: 'LAYERS 3D',
   tagline: 'Professional 3D Printing & Additive Manufacturing',
   email: 'printxo.studio@gmail.com',
   phone: '+91 98765 43210',
@@ -50,6 +50,7 @@ export const NAVIGATION_MODULES = [
   
   { id: 'analytics', name: 'Analytics', path: '/analytics', icon: 'BarChart3', group: 'Analytics' },
   { id: 'reports', name: 'Reports', path: '/reports', icon: 'PieChart', group: 'Analytics' },
+  { id: 'access', name: 'Team & Access', path: '/access', icon: 'UserCheck', group: 'System' },
   { id: 'settings', name: 'Settings', path: '/settings', icon: 'Settings', group: 'System' },
 ];
 

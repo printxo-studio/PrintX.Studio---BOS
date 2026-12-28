@@ -78,7 +78,7 @@ export default function CommandCenterPage() {
   const criticalCapas = data?.criticalCapas || [];
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1600px', margin: '0 auto' }}>
+    <div style={{ maxWidth: '1600px', margin: '0 auto' }}>
       {/* Header & Cockpit Telemetry Strip */}
       <div
         style={{
@@ -461,7 +461,7 @@ export default function CommandCenterPage() {
       </div>
 
       {/* Lower Multi-Column Command Matrix */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 20 }}>
+      <div className="dashboard-grid-analytics">
         {/* Left Column: Active Print Jobs In-Flight */}
         <div className="card" style={{ padding: 20 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>

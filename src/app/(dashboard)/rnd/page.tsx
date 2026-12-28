@@ -28,7 +28,9 @@ import {
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { KPICard } from '@/components/ui/KPICard';
 import { Modal } from '@/components/ui/Modal';
+import GlideSelect from '@/components/ui/GlideSelect';
 import { formatCurrency } from '@/lib/calculations';
+import { DATE_RANGE_OPTIONS, matchesDateRange } from '@/lib/dateFilters';
 
 const RND_STATUSES = [
   { id: 'ALL', name: 'All Stages' },
@@ -51,6 +53,8 @@ export default function RndPage() {
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [materialFilter, setMaterialFilter] = useState('ALL');
+  const [dateRange, setDateRange] = useState('ALL');
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -211,7 +215,9 @@ export default function RndPage() {
   ).length;
   const totalRndCost = experiments.reduce((sum, e) => sum + (e.cost || 0), 0);
 
-  // Filtered by Search
+  const rndMaterials = Array.from(new Set(experiments.map((e) => e.material).filter(Boolean))) as string[];
+
+  // Filtered by Search, Material & Date
   const filteredExperiments = experiments.filter((e) => {
     const q = searchQuery.toLowerCase();
     const matchesSearch =
@@ -220,7 +226,9 @@ export default function RndPage() {
       e.objective.toLowerCase().includes(q) ||
       e.material.toLowerCase().includes(q) ||
       (e.product && e.product.name.toLowerCase().includes(q));
-    return matchesSearch;
+    const matchesMaterial = materialFilter === 'ALL' || e.material === materialFilter;
+    const matchesDate = matchesDateRange(e.createdAt || e.updatedAt, dateRange);
+    return matchesSearch && matchesMaterial && matchesDate;
   });
 
   return (
@@ -392,27 +400,35 @@ export default function RndPage() {
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Filter size={15} color="var(--text-tertiary)" />
-            <select
+            <GlideSelect
+              size="sm"
+              menuWidth={210}
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-sm)',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-                padding: '6px 10px',
-                outline: 'none',
-              }}
-            >
-              {RND_STATUSES.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setStatusFilter(val)}
+              options={RND_STATUSES.map((s) => ({ value: s.id, label: s.name }))}
+              ariaLabel="Filter R&D stage"
+            />
+            {rndMaterials.length > 0 && (
+              <GlideSelect
+                size="sm"
+                value={materialFilter}
+                onChange={(val) => setMaterialFilter(val)}
+                options={[
+                  { value: 'ALL', label: 'All Materials' },
+                  ...rndMaterials.map((m) => ({ value: m, label: m })),
+                ]}
+                ariaLabel="Filter R&D by material"
+              />
+            )}
+            <GlideSelect
+              size="sm"
+              value={dateRange}
+              onChange={(val) => setDateRange(val)}
+              options={DATE_RANGE_OPTIONS}
+              ariaLabel="Filter R&D by date"
+            />
           </div>
         </div>
 

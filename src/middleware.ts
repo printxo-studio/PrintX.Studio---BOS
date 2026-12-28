@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { verifySessionToken, COOKIE_NAME } from '@/lib/session';
+import { isPathAllowed } from '@/lib/permissions';
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -38,7 +39,6 @@ export async function middleware(request: NextRequest) {
 
   // 4. If unauthenticated user tries to visit protected route, redirect to /login
   if (!session && !isLoginPage) {
-    // For API routes, return 401 JSON
     if (pathname.startsWith('/api/')) {
       return NextResponse.json({ error: 'Unauthorized. Please sign in.' }, { status: 401 });
     }
@@ -50,17 +50,50 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  // 5. Enforce Colleague Accessibility & Read-Only permissions
+  if (session && !isLoginPage) {
+    if (pathname.startsWith('/api/access')) {
+      if (session.role !== 'OWNER' && session.role !== 'ADMIN') {
+        return NextResponse.json(
+          { error: 'Forbidden: Only Owner or Admin can manage colleague accessibility.' },
+          { status: 403 }
+        );
+      }
+    } else if (pathname.startsWith('/api/')) {
+      const method = request.method.toUpperCase();
+      if (
+        ['POST', 'PATCH', 'PUT'].includes(method) &&
+        session.role !== 'OWNER' &&
+        session.canEdit === false
+      ) {
+        return NextResponse.json(
+          { error: 'Forbidden: Your account has read-only access.' },
+          { status: 403 }
+        );
+      }
+      if (
+        method === 'DELETE' &&
+        session.role !== 'OWNER' &&
+        session.canDelete === false
+      ) {
+        return NextResponse.json(
+          { error: 'Forbidden: Your account does not have delete permission.' },
+          { status: 403 }
+        );
+      }
+    } else {
+      // Page route authorization check
+      if (!isPathAllowed(pathname, session.allowedModules, session.role)) {
+        return NextResponse.redirect(new URL('/', request.url));
+      }
+    }
+  }
+
   return NextResponse.next();
 }
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     */
     '/((?!_next/static|_next/image|favicon.ico).*)',
   ],
 };

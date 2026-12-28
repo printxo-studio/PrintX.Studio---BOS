@@ -17,19 +17,29 @@ import {
   AlertTriangle,
   Edit2,
   Trash2,
+  List,
+  FolderOpen,
 } from 'lucide-react';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { KPICard } from '@/components/ui/KPICard';
 import { Modal } from '@/components/ui/Modal';
+import GlideSelect from '@/components/ui/GlideSelect';
+import HoldButton from '@/components/ui/HoldButton';
+import { FolderDeck, FolderGroup } from '@/components/ui/FolderDeck';
 import { formatCurrency } from '@/lib/calculations';
 import { ORDER_STATUSES } from '@/lib/constants';
+import { DATE_RANGE_OPTIONS, matchesDateRange } from '@/lib/dateFilters';
 
 export default function OrdersListPage() {
   const router = useRouter();
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [priorityFilter, setPriorityFilter] = useState('ALL');
+  const [paymentFilter, setPaymentFilter] = useState('ALL');
+  const [dateRange, setDateRange] = useState('ALL');
+  const [viewMode, setViewMode] = useState<'table' | 'folder'>('table');
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editOrderForm, setEditOrderForm] = useState<any>({});
 
@@ -85,8 +95,7 @@ export default function OrdersListPage() {
     }
   };
 
-  const handleDeleteOrder = async (id: string, orderNumber: string) => {
-    if (!confirm(`Are you sure you want to delete order "${orderNumber}"? This action cannot be undone.`)) return;
+  const performDeleteOrder = async (id: string) => {
     try {
       const res = await fetch(`/api/orders/${id}`, { method: 'DELETE' });
       if (res.ok) {
@@ -100,16 +109,24 @@ export default function OrdersListPage() {
     }
   };
 
+  const handleDeleteOrder = async (id: string, orderNumber: string) => {
+    if (!confirm(`Are you sure you want to delete order "${orderNumber}"? This action cannot be undone.`)) return;
+    await performDeleteOrder(id);
+  };
+
   // Commercial & Operations KPIs
   const totalOrderValue = orders.reduce((sum, o) => sum + o.totalAmount, 0);
   const activeOrders = orders.filter((o) => !['COMPLETED', 'CANCELLED'].includes(o.overallStatus));
   const inProduction = orders.filter((o) => o.overallStatus === 'IN_PRODUCTION' || o.productionStatus === 'IN_PROGRESS');
   const pendingQC = orders.filter((o) => o.qcStatus === 'PENDING' || o.overallStatus === 'READY');
 
-  const filteredOrders =
-    statusFilter === 'ALL'
-      ? orders
-      : orders.filter((o) => o.overallStatus === statusFilter);
+  const filteredOrders = orders.filter((o) => {
+    const matchStatus = statusFilter === 'ALL' || o.overallStatus === statusFilter;
+    const matchPriority = priorityFilter === 'ALL' || (o.priority || 'MEDIUM') === priorityFilter;
+    const matchPay = paymentFilter === 'ALL' || (o.paymentStatus || 'PENDING') === paymentFilter;
+    const matchDate = matchesDateRange(o.orderDate || o.createdAt, dateRange);
+    return matchStatus && matchPriority && matchPay && matchDate;
+  });
 
   const columns: Column<any>[] = [
     {
@@ -224,14 +241,16 @@ export default function OrdersListPage() {
           >
             <Edit2 size={13} />
           </button>
-          <button
-            onClick={() => handleDeleteOrder(item.id, item.orderNumber)}
-            className="btn btn-secondary btn-sm"
-            style={{ padding: '4px 6px', color: 'var(--accent-red)' }}
-            title="Delete Order"
+          <HoldButton
+            size="xs"
+            holdTime={1100}
+            doneLabel="Deleted"
+            title="Hold to delete order"
+            icon={<Trash2 size={12} />}
+            onHold={() => performDeleteOrder(item.id)}
           >
-            <Trash2 size={13} />
-          </button>
+            Del
+          </HoldButton>
         </div>
       ),
       width: '160px',
@@ -251,69 +270,234 @@ export default function OrdersListPage() {
           </p>
         </div>
 
-        <Link href="/orders/new" className="btn btn-primary btn-sm">
-          <Plus size={15} /> Book New Order
-        </Link>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className="pill-group">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`pill-btn ${viewMode === 'table' ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            >
+              <List size={13} /> Table
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('folder')}
+              className={`pill-btn ${viewMode === 'folder' ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            >
+              <FolderOpen size={13} /> Folders
+            </button>
+          </div>
+          <Link href="/orders/new" className="btn btn-primary btn-sm">
+            <Plus size={15} /> Book New Order
+          </Link>
+        </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="kpi-grid">
-        <KPICard
-          label="Active Orders"
-          value={activeOrders.length}
-          subtext="In fulfillment pipeline"
-          icon={ShoppingBag}
-        />
-        <KPICard
-          label="In Production Farm"
-          value={inProduction.length}
-          subtext="Queued or printing"
-          icon={Cpu}
-          accentColor="var(--status-purple)"
-        />
-        <KPICard
-          label="Pending Quality Check"
-          value={pendingQC.length}
-          subtext="Printed, awaiting QC signoff"
-          icon={ShieldCheck}
-          accentColor="var(--status-warning)"
-        />
-        <KPICard
-          label="Total Order Revenue"
-          value={formatCurrency(totalOrderValue)}
-          subtext={`${orders.length} lifetime orders`}
-          icon={DollarSign}
-          accentColor="var(--status-success)"
-        />
-      </div>
-
-      {/* Lifecycle Status Filter Tabs */}
-      <div className="tabs-container">
-        <button
-          className={`tab-btn ${statusFilter === 'ALL' ? 'active' : ''}`}
-          onClick={() => setStatusFilter('ALL')}
+      {/* ORDER FULFILLMENT STAGE TRACK + COMMERCIAL SUMMARY */}
+      <div className="card" style={{ marginBottom: 22 }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+            marginBottom: 16,
+          }}
         >
-          All Orders ({orders.length})
-        </button>
-        {ORDER_STATUSES.map((st) => (
-          <button
-            key={st.value}
-            className={`tab-btn ${statusFilter === st.value ? 'active' : ''}`}
-            onClick={() => setStatusFilter(st.value)}
-          >
-            {st.label}
-          </button>
-        ))}
+          <div>
+            <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Fulfillment Lifecycle Track</h3>
+            <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+              Click any stage card to filter orders &bull; Total Booked: <strong style={{ color: 'var(--text-primary)' }}>{formatCurrency(totalOrderValue)}</strong>
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <span className="badge badge-purple">{inProduction.length} In Production</span>
+            <span className="badge badge-warning">{pendingQC.length} Pending QC</span>
+            <span className="badge badge-success">{activeOrders.length} Active</span>
+          </div>
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
+            gap: 10,
+          }}
+        >
+          {[
+            { value: 'ALL', label: 'All Orders', count: orders.length, total: totalOrderValue },
+            ...ORDER_STATUSES.filter((s) =>
+              ['CONFIRMED', 'IN_PRODUCTION', 'READY', 'DISPATCHED', 'COMPLETED'].includes(s.value)
+            ).map((s) => {
+              const matching = orders.filter((o) => o.overallStatus === s.value);
+              return {
+                value: s.value,
+                label: s.label,
+                count: matching.length,
+                total: matching.reduce((acc, o) => acc + o.totalAmount, 0),
+              };
+            }),
+          ].map((stage) => {
+            const active = statusFilter === stage.value;
+            const sharePct = orders.length > 0 ? Math.round((stage.count / orders.length) * 100) : 0;
+            return (
+              <button
+                key={stage.value}
+                type="button"
+                onClick={() => setStatusFilter(stage.value)}
+                style={{
+                  textAlign: 'left',
+                  padding: '12px 14px',
+                  borderRadius: 'var(--radius-sm)',
+                  border: active ? '1px solid var(--accent-red)' : '1px solid var(--border-subtle)',
+                  backgroundColor: active ? 'var(--accent-red-subtle)' : 'var(--bg-surface-elevated)',
+                  cursor: 'pointer',
+                  transition: 'all var(--transition-fast)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: active ? 'var(--accent-red)' : 'var(--text-muted)' }}>
+                    {stage.label}
+                  </span>
+                  <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>{stage.count}</span>
+                </div>
+                <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  {formatCurrency(stage.total)}
+                </div>
+                <div style={{ height: 4, borderRadius: 999, backgroundColor: 'var(--chart-track)', overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      width: `${sharePct}%`,
+                      height: '100%',
+                      backgroundColor: active ? 'var(--accent-red)' : 'var(--status-info)',
+                      borderRadius: 999,
+                    }}
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Orders Data Table */}
-      <DataTable
-        columns={columns}
-        data={filteredOrders}
-        searchPlaceholder="Search orders by number, customer, part name..."
-        searchKeys={['orderNumber']}
-        pageSize={10}
-      />
+      {/* Lifecycle Status Filter Tabs + Extra Filters */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
+        <div className="tabs-container" style={{ marginBottom: 0 }}>
+          <button
+            className={`tab-btn ${statusFilter === 'ALL' ? 'active' : ''}`}
+            onClick={() => setStatusFilter('ALL')}
+          >
+            All Orders ({orders.length})
+          </button>
+          {ORDER_STATUSES.map((st) => (
+            <button
+              key={st.value}
+              className={`tab-btn ${statusFilter === st.value ? 'active' : ''}`}
+              onClick={() => setStatusFilter(st.value)}
+            >
+              {st.label}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <GlideSelect
+            size="sm"
+            value={priorityFilter}
+            onChange={(val) => setPriorityFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Priorities' },
+              { value: 'URGENT', label: 'Urgent' },
+              { value: 'HIGH', label: 'High' },
+              { value: 'MEDIUM', label: 'Medium' },
+              { value: 'LOW', label: 'Low' },
+            ]}
+            ariaLabel="Filter orders by priority"
+          />
+          <GlideSelect
+            size="sm"
+            value={paymentFilter}
+            onChange={(val) => setPaymentFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Payments' },
+              { value: 'PAID', label: 'Paid' },
+              { value: 'PARTIAL', label: 'Partial' },
+              { value: 'PENDING', label: 'Pending' },
+            ]}
+            ariaLabel="Filter orders by payment status"
+          />
+          <GlideSelect
+            size="sm"
+            value={dateRange}
+            onChange={(val) => setDateRange(val)}
+            options={DATE_RANGE_OPTIONS}
+            ariaLabel="Filter orders by date range"
+          />
+        </div>
+      </div>
+
+      {/* Orders Data Table or Folder View */}
+      {viewMode === 'folder' ? (
+        <FolderDeck
+          folderSize={1.22}
+          variant="glass"
+          emptyMessage="No orders match the current lifecycle stage."
+          groups={(() => {
+            const stages = ORDER_STATUSES.map((s) => s.value);
+            const activeStages = stages.filter((st) => filteredOrders.some((o) => o.overallStatus === st));
+            return activeStages.map((st, idx) => {
+              const meta = ORDER_STATUSES.find((s) => s.value === st);
+              const rows = filteredOrders.filter((o) => o.overallStatus === st);
+              return {
+                id: st,
+                label: `${meta?.label || st} (${rows.length})`,
+                color: ['#DC143C', '#2563EB', '#7C3AED', '#059669', '#D97706'][idx % 5],
+                records: rows.map((o) => {
+                  const stageIdx = Math.max(0, ORDER_STATUSES.findIndex((s) => s.value === o.overallStatus));
+                  const pct = Math.round(((stageIdx + 1) / Math.max(1, ORDER_STATUSES.length - 1)) * 100);
+                  return {
+                    id: o.id,
+                    code: o.orderNumber,
+                    title: o.customer?.name || 'Client Order',
+                    subtitle: o.customer?.company || `${o.items?.length || 0} item(s)`,
+                    badge: o.overallStatus,
+                    secondaryBadge: o.priority || 'MEDIUM',
+                    details: [
+                      { label: 'Due', value: o.dueDate ? new Date(o.dueDate).toLocaleDateString() : 'Immediate' },
+                      { label: 'Prod / Pay', value: `${o.productionStatus} / ${o.paymentStatus}` },
+                    ],
+                    progress: {
+                      percent: Math.min(100, pct),
+                      color: o.overallStatus === 'COMPLETED' ? '#059669' : '#2563EB',
+                      label: 'Fulfillment',
+                    },
+                    metricPrimary: formatCurrency(o.totalAmount),
+                    metricSecondary: `${o.items?.length || 0} items`,
+                    accent: 'var(--accent-red)',
+                    actions: [
+                      { label: 'Manage', variant: 'primary' as const, onClick: () => router.push(`/orders/${o.id}`) },
+                      { label: 'Edit', variant: 'secondary' as const, onClick: () => handleOpenEditOrder(o) },
+                      { label: 'Del', variant: 'danger' as const, onClick: () => handleDeleteOrder(o.id, o.orderNumber) },
+                    ],
+                    onOpen: () => router.push(`/orders/${o.id}`),
+                  };
+                }),
+              } as FolderGroup;
+            });
+          })()}
+        />
+      ) : (
+        <DataTable
+          columns={columns}
+          data={filteredOrders}
+          searchPlaceholder="Search orders by number, customer, part name..."
+          searchKeys={['orderNumber']}
+          pageSize={10}
+        />
+      )}
 
       {/* Edit Order Modal */}
       <Modal
@@ -327,32 +511,30 @@ export default function OrdersListPage() {
               <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
                 Lifecycle Status
               </label>
-              <select
+              <GlideSelect
                 value={editOrderForm.overallStatus || 'PENDING'}
-                onChange={(e) => setEditOrderForm({ ...editOrderForm, overallStatus: e.target.value })}
-                className="input"
-                style={{ width: '100%' }}
-              >
-                {ORDER_STATUSES.map((st) => (
-                  <option key={st.value} value={st.value}>{st.label}</option>
-                ))}
-              </select>
+                onChange={(val) => setEditOrderForm({ ...editOrderForm, overallStatus: val })}
+                options={ORDER_STATUSES.map((st) => ({ value: st.value, label: st.label }))}
+                fullWidth
+                ariaLabel="Lifecycle Status"
+              />
             </div>
             <div>
               <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
                 Priority
               </label>
-              <select
+              <GlideSelect
                 value={editOrderForm.priority || 'MEDIUM'}
-                onChange={(e) => setEditOrderForm({ ...editOrderForm, priority: e.target.value })}
-                className="input"
-                style={{ width: '100%' }}
-              >
-                <option value="LOW">LOW</option>
-                <option value="MEDIUM">MEDIUM</option>
-                <option value="HIGH">HIGH</option>
-                <option value="URGENT">URGENT</option>
-              </select>
+                onChange={(val) => setEditOrderForm({ ...editOrderForm, priority: val })}
+                options={[
+                  { value: 'LOW', label: 'LOW', tag: 'Standard' },
+                  { value: 'MEDIUM', label: 'MEDIUM', tag: 'Normal' },
+                  { value: 'HIGH', label: 'HIGH', tag: 'Rush' },
+                  { value: 'URGENT', label: 'URGENT', tag: 'Critical' },
+                ]}
+                fullWidth
+                ariaLabel="Priority"
+              />
             </div>
           </div>
 

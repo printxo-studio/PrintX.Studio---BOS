@@ -24,6 +24,7 @@ import {
   PricingInput,
 } from '@/lib/calculations';
 import { DEFAULT_PRICING_CONFIG } from '@/lib/constants';
+import GstClawSwitch from '@/components/ui/GstClawSwitch';
 
 interface LineItem {
   name: string;
@@ -47,6 +48,7 @@ function NewQuoteWizard() {
   const [selectedCustomerId, setSelectedCustomerId] = useState(preselectedCustomerId);
   const [loading, setLoading] = useState(false);
   const [settings, setSettings] = useState<any>(null);
+  const [gstOverride, setGstOverride] = useState<boolean | null>(null);
 
   useEffect(() => {
     fetch('/api/settings')
@@ -169,7 +171,7 @@ function NewQuoteWizard() {
   };
 
   // Calculate quote totals with conditional GST
-  const isGst = settings ? settings.gstEnabled : false;
+  const isGst = gstOverride !== null ? gstOverride : settings ? settings.gstEnabled : false;
   const gstRate = isGst ? (settings?.defaultGstRate || 18.0) : 0;
   const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
   const discountTotal = Math.round((subtotal * discountPercent) / 100);
@@ -268,7 +270,7 @@ function NewQuoteWizard() {
       </div>
 
       {/* 2-COLUMN LAYOUT: ITEMS & PRICING ENGINE */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 24, alignItems: 'flex-start' }}>
+      <div className="dashboard-grid-analytics" style={{ gap: 24, alignItems: 'flex-start' }}>
         {/* LEFT COLUMN: CUSTOMER & LINE ITEMS */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           {/* Customer Selection */}
@@ -605,6 +607,35 @@ function NewQuoteWizard() {
           <div className="card" style={{ backgroundColor: 'var(--bg-surface)' }}>
             <div className="card-title" style={{ marginBottom: 14 }}>
               Quote Commercial Summary
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '10px 12px',
+                marginBottom: 14,
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'var(--bg-surface-elevated)',
+                border: '1px solid var(--border-subtle)',
+                gap: 10,
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                  Apply GST ({settings?.defaultGstRate || 18}%)
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                  {isGst ? 'GST Proposal Active' : 'Non-GST Proposal'}
+                </div>
+              </div>
+              <GstClawSwitch
+                checked={Boolean(isGst)}
+                onChange={(next) => setGstOverride(next)}
+                sizePx={4.2}
+                ariaLabel="Toggle Quote GST"
+              />
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>

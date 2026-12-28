@@ -1,0 +1,152 @@
+.root {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.root[data-dragging] {
+  cursor: grabbing;
+}
+
+.root[data-dragging] * {
+  cursor: grabbing !important;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  cursor: pointer;
+  outline: none;
+}
+
+.layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+}
+
+.ground {
+  pointer-events: none;
+  z-index: 1;
+}
+
+.backSvg {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.backSvgPath {
+  fill: none;
+}
+
+.stage:focus-visible .backSvgPath {
+  stroke-width: 2px;
+  stroke: var(--folder-focus);
+}
+
+.tabText {
+  position: absolute;
+  top: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  line-height: 1;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemCard {
+  z-index: 10;
+  overflow: hidden;
+  outline: none;
+}
+
+.itemCard:focus-visible {
+  outline: 2px solid var(--folder-focus);
+  outline-offset: 3px;
+}
+
+.front {
+  z-index: 40;
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.faceHidden {
+  visibility: hidden !important;
+}
+
+.faceLight {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.glassCanvas {
+  pointer-events: none;
+  position: absolute;
+  z-index: 40;
+}
+
+.docCard {
+  box-sizing: border-box;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+}
+
+.docTitle {
+  overflow: hidden;
+  line-height: 1.2;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.docHeading {
+  width: 56%;
+  flex: none;
+  border-radius: 9999px;
+}
+
+.docText {
+  line-height: 1.3;
+}
+
+.docLine {
+  flex: none;
+  border-radius: 9999px;
+}
+
+.docBlock {
+  flex: none;
+  opacity: 0.75;
+}
+
+.photoWrap {
+  position: absolute;
+  overflow: hidden;
+}
+
+.photoImg {
+  pointer-events: none;
+  display: block;
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  -webkit-user-drag: none;
+}

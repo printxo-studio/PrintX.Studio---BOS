@@ -26,12 +26,14 @@ import {
   BarChart3,
   PieChart,
   Settings,
-  ChevronLeft,
-  ChevronRight,
-  Flame,
+  Pin,
+  PinOff,
   Store,
+  X,
 } from 'lucide-react';
 import { NAVIGATION_MODULES } from '@/lib/constants';
+import { SIDEBAR_GROUP_TO_ACCESS } from '@/lib/permissions';
+import { useTheme } from './ThemeProvider';
 
 const ICON_MAP: Record<string, any> = {
   LayoutDashboard,
@@ -59,23 +61,54 @@ const ICON_MAP: Record<string, any> = {
   Settings,
 };
 
-export function Sidebar() {
-  const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
-  const [logoUrl, setLogoUrl] = useState<string>('/logo.png');
+interface SidebarProps {
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
+  pinned?: boolean;
+  onTogglePin?: () => void;
+}
 
-  // Load and listen for logo updates
+export function Sidebar({
+  mobileOpen = false,
+  onCloseMobile,
+  pinned = false,
+  onTogglePin,
+}: SidebarProps) {
+  const pathname = usePathname();
+  const { theme } = useTheme();
+  const [hovered, setHovered] = useState(false);
+  const [logoUrl, setLogoUrl] = useState<string>('/logo.png');
+  const [userAccess, setUserAccess] = useState<{ role?: string; allowedModules?: string[] }>({});
+
+  const isExpanded = pinned || hovered || mobileOpen;
+
+  // Load and listen for logo updates & user module permissions
   useEffect(() => {
-    const savedLogo = localStorage.getItem('printxo_custom_logo');
-    if (savedLogo) {
-      setLogoUrl(savedLogo);
-    }
+    try {
+      localStorage.removeItem('printxo_custom_logo');
+      const savedLogo = localStorage.getItem('layers3d_custom_logo');
+      if (savedLogo) {
+        setLogoUrl(savedLogo);
+      }
+    } catch {}
+
     fetch('/api/settings')
       .then((res) => res.json())
       .then((data) => {
         if (data?.settings?.logoUrl) {
           setLogoUrl(data.settings.logoUrl);
-          localStorage.setItem('printxo_custom_logo', data.settings.logoUrl);
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/auth/me')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.authenticated && data?.user) {
+          setUserAccess({
+            role: data.user.role,
+            allowedModules: data.user.allowedModules,
+          });
         }
       })
       .catch(() => {});
@@ -83,7 +116,9 @@ export function Sidebar() {
     const handleLogoChange = (e: any) => {
       const nextUrl = e.detail || '/logo.png';
       setLogoUrl(nextUrl);
-      localStorage.setItem('printxo_custom_logo', nextUrl);
+      try {
+        localStorage.setItem('layers3d_custom_logo', nextUrl);
+      } catch {}
     };
 
     window.addEventListener('printxo:logo-updated', handleLogoChange);
@@ -92,77 +127,75 @@ export function Sidebar() {
     };
   }, []);
 
-  // Remember sidebar state in localStorage
-  useEffect(() => {
-    const saved = localStorage.getItem('printxo_sidebar_collapsed');
-    if (saved !== null) {
-      setCollapsed(saved === 'true');
-    }
-  }, []);
-
-  const toggleCollapse = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    localStorage.setItem('printxo_sidebar_collapsed', String(next));
-  };
+  // Filter modules by user accessibility
+  const visibleModules = NAVIGATION_MODULES.filter((mod) => {
+    if (!userAccess.role || userAccess.role === 'OWNER') return true;
+    if (mod.id === 'access' && userAccess.role !== 'ADMIN') return false;
+    const allowed = userAccess.allowedModules;
+    if (!allowed || allowed.includes('ALL')) return true;
+    const groupId = SIDEBAR_GROUP_TO_ACCESS[mod.group] || 'overview';
+    return allowed.includes(groupId);
+  });
 
   // Group modules
   const groups: Record<string, typeof NAVIGATION_MODULES> = {};
-  NAVIGATION_MODULES.forEach((mod) => {
+  visibleModules.forEach((mod) => {
     if (!groups[mod.group]) groups[mod.group] = [];
     groups[mod.group].push(mod);
   });
 
   return (
     <aside
-      style={{
-        width: collapsed ? 'var(--sidebar-width-collapsed)' : 'var(--sidebar-width)',
-        backgroundColor: 'var(--bg-surface)',
-        borderRight: '1px solid var(--border-subtle)',
-        display: 'flex',
-        flexDirection: 'column',
-        transition: 'width var(--transition-normal)',
-        position: 'sticky',
-        top: 0,
-        height: '100vh',
-        zIndex: 40,
-        userSelect: 'none',
-      }}
+      className={`floating-dock ${isExpanded ? 'expanded' : ''} ${mobileOpen ? 'sidebar-mobile-open' : ''}`}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
     >
       {/* Brand Header */}
       <div
         style={{
-          height: 'var(--topbar-height)',
+          minHeight: 72,
           display: 'flex',
           alignItems: 'center',
-          justifyContent: collapsed ? 'center' : 'space-between',
-          padding: collapsed ? '0 8px' : '0 16px',
+          justifyContent: isExpanded ? 'space-between' : 'center',
+          padding: isExpanded ? '12px 14px 12px 16px' : '12px 8px',
           borderBottom: '1px solid var(--border-subtle)',
+          gap: 8,
+          flexShrink: 0,
         }}
       >
-        {!collapsed ? (
+        {isExpanded ? (
           <Link
             href="/"
             style={{
               textDecoration: 'none',
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
-              maxWidth: 180,
-              overflow: 'hidden',
+              gap: 10,
+              minWidth: 0,
             }}
           >
-            <img
-              src={logoUrl || '/logo.png'}
-              alt="PrintX Studio"
+            <div
               style={{
-                height: 36,
-                width: 'auto',
-                maxWidth: 170,
-                objectFit: 'contain',
-                display: 'block',
+                backgroundColor: theme === 'dark' ? '#FFFFFF' : 'transparent',
+                borderRadius: 12,
+                padding: theme === 'dark' ? '5px 10px' : '2px 4px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
-            />
+            >
+              <img
+                src={logoUrl || '/logo.png'}
+                alt="LAYERS 3D"
+                style={{
+                  height: 44,
+                  width: 'auto',
+                  maxWidth: 150,
+                  objectFit: 'contain',
+                  display: 'block',
+                }}
+              />
+            </div>
           </Link>
         ) : (
           <Link
@@ -172,20 +205,21 @@ export function Sidebar() {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              width: 38,
-              height: 38,
-              borderRadius: 8,
-              backgroundColor: 'rgba(255, 255, 255, 0.04)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
+              width: 42,
+              height: 42,
+              borderRadius: 14,
+              backgroundColor: '#FFFFFF',
+              border: '1px solid var(--border-subtle)',
+              boxShadow: 'var(--shadow-sm)',
             }}
-            title="PrintX Studio"
+            title="LAYERS 3D BOS"
           >
             <img
               src="/logo-icon.png"
-              alt="PrintX Studio"
+              alt="LAYERS 3D"
               style={{
-                width: 28,
-                height: 28,
+                width: 26,
+                height: 26,
                 objectFit: 'contain',
                 display: 'block',
               }}
@@ -193,14 +227,37 @@ export function Sidebar() {
           </Link>
         )}
 
-        <button
-          onClick={toggleCollapse}
-          className="btn btn-ghost btn-sm"
-          style={{ padding: 4, color: 'var(--text-muted)' }}
-          title={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
-        >
-          {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-        </button>
+        {isExpanded && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            {onTogglePin && (
+              <button
+                type="button"
+                onClick={onTogglePin}
+                className="btn btn-ghost btn-sm"
+                style={{
+                  padding: 6,
+                  borderRadius: 999,
+                  color: pinned ? 'var(--accent-red)' : 'var(--text-muted)',
+                  backgroundColor: pinned ? 'var(--accent-red-subtle)' : 'transparent',
+                }}
+                title={pinned ? 'Unpin sidebar (auto-collapse on mouse leave)' : 'Pin sidebar open'}
+              >
+                {pinned ? <PinOff size={14} /> : <Pin size={14} />}
+              </button>
+            )}
+            {mobileOpen && onCloseMobile && (
+              <button
+                type="button"
+                onClick={onCloseMobile}
+                className="btn btn-ghost btn-sm mobile-menu-btn"
+                style={{ padding: 6, color: 'var(--text-muted)' }}
+                title="Close Menu"
+              >
+                <X size={16} />
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Nav Menu */}
@@ -209,26 +266,29 @@ export function Sidebar() {
           flex: 1,
           overflowY: 'auto',
           overflowX: 'hidden',
-          padding: collapsed ? '12px 6px' : '14px 10px',
+          scrollbarWidth: 'none',
+          msOverflowStyle: 'none',
+          padding: isExpanded ? '14px 10px' : '12px 10px',
         }}
       >
         {Object.entries(groups).map(([groupTitle, modules]) => (
-          <div key={groupTitle} style={{ marginBottom: 18 }}>
-            {!collapsed && (
+          <div key={groupTitle} style={{ marginBottom: isExpanded ? 16 : 10 }}>
+            {isExpanded && (
               <div
                 style={{
-                  fontSize: 10.5,
+                  fontSize: 10,
                   fontWeight: 700,
                   textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                  color: 'var(--text-muted)',
-                  padding: '4px 10px 6px 10px',
+                  letterSpacing: '0.07em',
+                  color: 'var(--text-tertiary)',
+                  padding: '2px 10px 6px 10px',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 {groupTitle}
               </div>
             )}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
               {modules.map((mod) => {
                 const IconComponent = ICON_MAP[mod.icon] || Box;
                 const isActive = pathname === mod.path || (mod.path !== '/' && pathname.startsWith(mod.path));
@@ -237,21 +297,23 @@ export function Sidebar() {
                   <Link
                     key={mod.id}
                     href={mod.path}
-                    title={collapsed ? mod.name : undefined}
+                    onClick={() => onCloseMobile && onCloseMobile()}
+                    title={!isExpanded ? mod.name : undefined}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 10,
-                      padding: collapsed ? '9px 0' : '7px 10px',
-                      justifyContent: collapsed ? 'center' : 'flex-start',
+                      gap: 11,
+                      padding: isExpanded ? '9px 12px' : '10px 0',
+                      justifyContent: isExpanded ? 'flex-start' : 'center',
                       borderRadius: 'var(--radius-sm)',
                       textDecoration: 'none',
                       fontSize: 13,
                       fontWeight: isActive ? 600 : 500,
-                      color: isActive ? '#ffffff' : 'var(--text-secondary)',
-                      backgroundColor: isActive ? 'var(--accent-red-subtle)' : 'transparent',
-                      borderLeft: isActive && !collapsed ? '3px solid var(--accent-red)' : '3px solid transparent',
+                      color: isActive ? '#FFFFFF' : 'var(--text-secondary)',
+                      backgroundColor: isActive ? 'var(--accent-red)' : 'transparent',
+                      boxShadow: isActive ? '0 6px 14px rgba(220, 20, 60, 0.25)' : 'none',
                       transition: 'all var(--transition-fast)',
+                      whiteSpace: 'nowrap',
                     }}
                     onMouseEnter={(e) => {
                       if (!isActive) {
@@ -268,10 +330,10 @@ export function Sidebar() {
                   >
                     <IconComponent
                       size={17}
-                      color={isActive ? 'var(--accent-red)' : 'var(--text-muted)'}
+                      color={isActive ? '#FFFFFF' : 'var(--text-muted)'}
                       style={{ flexShrink: 0 }}
                     />
-                    {!collapsed && <span>{mod.name}</span>}
+                    {isExpanded && <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{mod.name}</span>}
                   </Link>
                 );
               })}
@@ -280,51 +342,83 @@ export function Sidebar() {
         ))}
       </div>
 
-      {/* Footer / Owner Status */}
+      {/* Footer / Studio Online Status */}
       <div
         style={{
-          padding: collapsed ? '12px 6px' : '12px 14px',
+          padding: isExpanded ? '12px 14px' : '12px 8px',
           borderTop: '1px solid var(--border-subtle)',
           backgroundColor: 'var(--bg-surface-elevated)',
           display: 'flex',
           alignItems: 'center',
           gap: 10,
-          justifyContent: collapsed ? 'center' : 'flex-start',
+          justifyContent: isExpanded ? 'flex-start' : 'center',
+          flexShrink: 0,
         }}
       >
         <div
           style={{
-            width: 28,
-            height: 28,
-            borderRadius: '50%',
-            backgroundColor: 'var(--border-strong)',
-            color: 'var(--text-primary)',
-            fontSize: 11.5,
-            fontWeight: 700,
+            width: 32,
+            height: 32,
+            borderRadius: 10,
+            backgroundColor: 'var(--accent-red-subtle)',
+            color: 'var(--accent-red)',
+            border: '1px solid var(--accent-red-border)',
+            fontSize: 10.5,
+            fontWeight: 800,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             flexShrink: 0,
+            letterSpacing: '0.03em',
+            position: 'relative',
           }}
         >
-          XO
+          L3D
+          <span
+            style={{
+              position: 'absolute',
+              bottom: -2,
+              right: -2,
+              width: 9,
+              height: 9,
+              borderRadius: '50%',
+              backgroundColor: 'var(--status-success)',
+              border: '2px solid var(--bg-card)',
+            }}
+          />
         </div>
-        {!collapsed && (
+        {isExpanded && (
           <div style={{ minWidth: 0, flex: 1 }}>
             <div
               style={{
-                fontSize: 12,
-                fontWeight: 600,
+                fontSize: 12.5,
+                fontWeight: 700,
                 color: 'var(--text-primary)',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
               }}
             >
-              PrintXO Studio
+              LAYERS 3D BOS
             </div>
-            <div style={{ fontSize: 10.5, color: 'var(--status-success)', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: 'var(--status-success)' }} />
+            <div
+              style={{
+                fontSize: 11,
+                color: 'var(--status-success)',
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 5,
+              }}
+            >
+              <span
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: '50%',
+                  backgroundColor: 'var(--status-success)',
+                }}
+              />
               Farm Online
             </div>
           </div>

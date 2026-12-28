@@ -4,19 +4,22 @@ import { db } from '@/lib/db';
 import { KPICard } from '@/components/ui/KPICard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import {
+  DashboardAnalytics,
+  MonthlyPoint,
+  BreakdownSlice,
+} from '@/components/dashboard/DashboardAnalytics';
+import { AlertsStack } from '@/components/dashboard/AlertsStack';
+import { DashboardOpsSections } from '@/components/dashboard/DashboardOpsSections';
+import {
   TrendingUp,
   DollarSign,
   ShoppingBag,
-  Users,
   Cpu,
   ShieldCheck,
   Disc,
-  Clock,
   AlertTriangle,
-  ArrowRight,
-  Printer,
   ChevronRight,
-  Flame,
+  Layers,
 } from 'lucide-react';
 import {
   calculateProfit,
@@ -30,14 +33,16 @@ export const dynamic = 'force-dynamic';
 
 export default async function DashboardPage() {
   let totalOrders = 0;
-  let orders: any[] = [];
-  let customers: any[] = [];
+  let allOrders: any[] = [];
+  let recentOrders: any[] = [];
   let printers: any[] = [];
   let printJobs: any[] = [];
   let filamentSpools: any[] = [];
   let qcInspections: any[] = [];
   let invoices: any[] = [];
   let expenses: any[] = [];
+  let quotes: any[] = [];
+  let payments: any[] = [];
   let tasks: any[] = [];
   let notifications: any[] = [];
   let dbError: string | null = null;
@@ -48,18 +53,24 @@ export default async function DashboardPage() {
       db.order.findMany({
         include: { customer: true },
         orderBy: { orderDate: 'desc' },
-        take: 6,
       }),
-      db.customer.findMany(),
-      db.printer.findMany(),
+      db.printer.findMany({
+        orderBy: { printerCode: 'asc' },
+      }),
       db.printJob.findMany({
-        include: { printer: true, product: true },
+        include: { printer: true, product: true, order: true },
         orderBy: { createdAt: 'desc' },
       }),
       db.filamentSpool.findMany(),
       db.qualityInspection.findMany(),
-      db.invoice.findMany(),
-      db.expense.findMany(),
+      db.invoice.findMany({
+        orderBy: { invoiceDate: 'asc' },
+      }),
+      db.expense.findMany({
+        orderBy: { expenseDate: 'asc' },
+      }),
+      db.quote.findMany(),
+      db.payment.findMany(),
       db.task.findMany({
         where: { status: { not: 'DONE' } },
         orderBy: { dueDate: 'asc' },
@@ -70,33 +81,50 @@ export default async function DashboardPage() {
         take: 4,
       }),
     ]);
+
     totalOrders = results[0];
-    orders = results[1];
-    customers = results[2];
-    printers = results[3];
-    printJobs = results[4];
-    filamentSpools = results[5];
-    qcInspections = results[6];
-    invoices = results[7];
-    expenses = results[8];
-    tasks = results[9];
-    notifications = results[10];
+    allOrders = results[1];
+    recentOrders = allOrders.slice(0, 6);
+    printers = results[2];
+    printJobs = results[3];
+    filamentSpools = results[4];
+    qcInspections = results[5];
+    invoices = results[6];
+    expenses = results[7];
+    quotes = results[8];
+    payments = results[9];
+    tasks = results[10];
+    notifications = results[11];
   } catch (err: any) {
     console.error('Database query error on Dashboard:', err);
     dbError = err?.message || 'Database connection error';
   }
 
-  // Calculations from real data (Section 49)
-  const totalRevenue = invoices
-    .filter((inv) => inv.status !== 'CANCELLED')
-    .reduce((sum, inv) => sum + inv.grandTotal, 0);
-
+  // Commercial Calculations from real data
+  const activeInvoices = invoices.filter((inv) => inv.status !== 'CANCELLED');
+  const totalRevenue = activeInvoices.reduce((sum, inv) => sum + inv.grandTotal, 0);
   const totalExpenses = expenses.reduce((sum, exp) => sum + exp.amount, 0);
   const estimatedGrossProfit = calculateProfit(totalRevenue, totalExpenses);
   const grossMargin = calculateMargin(estimatedGrossProfit, totalRevenue);
   const averageOrderValue = totalOrders > 0 ? Math.round(totalRevenue / totalOrders) : 0;
 
-  const activeJobs = printJobs.filter((j) => ['PRINTING', 'SCHEDULED', 'QUEUED'].includes(j.status)).length;
+  const pendingPayments = invoices
+    .filter((inv) => inv.status === 'ISSUED' || inv.status === 'PARTIALLY_PAID')
+    .reduce((sum, inv) => sum + inv.balanceDue, 0);
+
+  const paidAmount = payments
+    .filter((p) => p.status === 'CONFIRMED')
+    .reduce((sum, p) => sum + p.amount, 0) || Math.max(0, totalRevenue - pendingPayments);
+
+  const pipelineValue = quotes
+    .filter((q) => ['DRAFT', 'SENT', 'VIEWED', 'NEGOTIATION'].includes(q.status))
+    .reduce((sum, q) => sum + q.grandTotal, 0);
+
+  // Production & Quality Calculations from real data
+  const activeJobsList = printJobs.filter((j) =>
+    ['PRINTING', 'SCHEDULED', 'QUEUED', 'PAUSED'].includes(j.status)
+  );
+  const activeJobs = activeJobsList.length;
   const completedJobs = printJobs.filter((j) => j.status === 'COMPLETED').length;
   const failedJobs = printJobs.filter((j) => ['FAILED', 'REPRINT'].includes(j.status)).length;
   const totalJobCount = printJobs.length;
@@ -114,9 +142,83 @@ export default async function DashboardPage() {
     filamentSpools.reduce((sum, s) => sum + s.currentWeightG, 0) / 1000
   ).toFixed(1);
 
-  const pendingPayments = invoices
-    .filter((inv) => inv.status === 'ISSUED' || inv.status === 'PARTIALLY_PAID')
-    .reduce((sum, inv) => sum + inv.balanceDue, 0);
+  const onlinePrinters = printers.filter((p) => p.status !== 'OFFLINE' && p.status !== 'ERROR').length;
+  const availablePrinters = printers.filter((p) => p.status === 'AVAILABLE').length;
+  const printingPrinters = printers.filter((p) => p.status === 'PRINTING').length;
+  const availabilityPct = printers.length > 0 ? Math.round((onlinePrinters / printers.length) * 100) : 0;
+
+  // Build Real Monthly Analytics Series
+  const monthFmt = new Intl.DateTimeFormat('en-US', { month: 'short', year: '2-digit' });
+  const monthlyMap = new Map<string, MonthlyPoint>();
+
+  const ensureMonth = (dateVal: Date | string) => {
+    const label = monthFmt.format(new Date(dateVal));
+    if (!monthlyMap.has(label)) {
+      monthlyMap.set(label, { month: label, revenue: 0, expenses: 0, balance: 0, ordersCount: 0 });
+    }
+    return monthlyMap.get(label)!;
+  };
+
+  activeInvoices.forEach((inv) => {
+    const entry = ensureMonth(inv.invoiceDate);
+    entry.revenue += inv.grandTotal;
+  });
+
+  expenses.forEach((exp) => {
+    const entry = ensureMonth(exp.expenseDate);
+    entry.expenses += exp.amount;
+  });
+
+  allOrders.forEach((ord) => {
+    const entry = ensureMonth(ord.orderDate);
+    entry.ordersCount += 1;
+  });
+
+  monthlyMap.forEach((pt) => {
+    pt.balance = pt.revenue - pt.expenses;
+  });
+
+  const monthlyData: MonthlyPoint[] =
+    monthlyMap.size > 0
+      ? Array.from(monthlyMap.values()).slice(-6)
+      : [
+          {
+            month: monthFmt.format(new Date()),
+            revenue: totalRevenue,
+            expenses: totalExpenses,
+            balance: estimatedGrossProfit,
+            ordersCount: totalOrders,
+          },
+        ];
+
+  // Order Status Breakdown
+  const completedOrdersCount = allOrders.filter((o) =>
+    ['COMPLETED', 'DELIVERED'].includes(o.overallStatus)
+  ).length;
+  const inProdOrdersCount = allOrders.filter((o) =>
+    ['IN_PRODUCTION', 'READY', 'DISPATCHED'].includes(o.overallStatus)
+  ).length;
+  const confirmedOrdersCount = allOrders.filter((o) =>
+    ['CONFIRMED', 'DRAFT'].includes(o.overallStatus)
+  ).length;
+  const cancelledOrdersCount = allOrders.filter((o) => o.overallStatus === 'CANCELLED').length;
+
+  const orderBreakdown: BreakdownSlice[] = [
+    { name: 'Confirmed / Draft', value: confirmedOrdersCount, color: '#2563EB' },
+    { name: 'In Production / Ready', value: inProdOrdersCount, color: '#DC143C' },
+    { name: 'Completed / Delivered', value: completedOrdersCount, color: '#059669' },
+    { name: 'Cancelled', value: cancelledOrdersCount, color: '#9CA3AF' },
+  ];
+
+  // Production Job Outcome Breakdown
+  const jobBreakdown: BreakdownSlice[] = [
+    { name: 'Completed', value: completedJobs, color: '#059669' },
+    { name: 'Active / Queued', value: activeJobs, color: '#2563EB' },
+    { name: 'Failed / Reprint', value: failedJobs, color: '#DC143C' },
+  ];
+
+  // Production Queue Preview
+  const displayJobs = (activeJobsList.length > 0 ? activeJobsList : printJobs).slice(0, 5);
 
   return (
     <div>
@@ -124,17 +226,16 @@ export default async function DashboardPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">
-            <Flame size={22} color="var(--accent-red)" /> Executive Command Dashboard
+            <Layers size={23} color="var(--accent-red)" /> Executive Command Dashboard
           </h1>
           <p className="page-subtitle">
-            PRINTXO Additive Operations &bull; Real-time Shop Floor & Business Intelligence
+            LAYERS 3D Additive Operations &bull; Real-time Shop Floor &amp; Business Intelligence
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div className="badge badge-success" style={{ padding: '6px 12px', fontSize: 12 }}>
-            ● Farm Online: {printers.filter((p) => p.status !== 'OFFLINE' && p.status !== 'ERROR').length}/
-            {printers.length} Printers
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div className="badge badge-success" style={{ padding: '7px 14px', fontSize: 12 }}>
+            ● Farm Online: {onlinePrinters}/{printers.length} Printers
           </div>
           <Link href="/command-center" className="btn btn-secondary btn-sm">
             Daily Command Center <ChevronRight size={14} />
@@ -148,30 +249,61 @@ export default async function DashboardPage() {
           style={{
             marginBottom: 24,
             padding: '16px 20px',
-            backgroundColor: 'rgba(239, 68, 68, 0.08)',
-            borderColor: 'rgba(239, 68, 68, 0.3)',
+            backgroundColor: 'var(--status-danger-bg)',
+            borderColor: 'var(--status-danger-border)',
             display: 'flex',
             alignItems: 'center',
             gap: 16,
           }}
         >
-          <AlertTriangle style={{ color: 'var(--status-danger, #ef4444)', flexShrink: 0 }} size={24} />
+          <AlertTriangle style={{ color: 'var(--status-danger)', flexShrink: 0 }} size={24} />
           <div>
-            <div style={{ fontWeight: 600, color: 'var(--status-danger, #ef4444)', fontSize: 14 }}>
+            <div style={{ fontWeight: 600, color: 'var(--status-danger)', fontSize: 14 }}>
               Database Connection Notice
             </div>
-            <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>
-              Your application is live, but cannot reach the database yet. In Vercel, ensure you have added your Supabase <strong>Connection Pooler</strong> URL to <code>DATABASE_URL</code> and triggered a <strong>Redeploy</strong>.
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
+              Your application is live, but cannot reach the database yet. Verify your <code>DATABASE_URL</code> configuration.
             </div>
           </div>
         </div>
       )}
 
-      {/* SECTION 1: BUSINESS & COMMERCIAL OVERVIEW */}
+      {/* CASCADE-STYLE FLOW SANKEY, FILTERS & OPERATIONS PULSE */}
+      <DashboardAnalytics
+        monthlyData={monthlyData}
+        orderBreakdown={orderBreakdown}
+        jobBreakdown={jobBreakdown}
+        printers={printers.map((p) => ({
+          id: p.id,
+          name: p.name,
+          status: p.status,
+          nozzleSize: p.nozzleSize,
+          totalPrintHours: p.totalPrintHours,
+          successfulJobs: p.successfulJobs,
+        }))}
+        flow={{
+          totalRevenue,
+          pipelineValue,
+          paidAmount,
+          pendingReceivables: pendingPayments,
+          totalExpenses,
+          grossProfit: estimatedGrossProfit,
+          grossMarginPct: grossMargin,
+          totalOrders,
+          completedOrders: completedOrdersCount,
+          activeOrders: confirmedOrdersCount + inProdOrdersCount,
+          totalJobs: totalJobCount,
+          completedJobs,
+          activeJobs,
+          failedJobs,
+        }}
+      />
+
+      {/* A. COMMERCIAL & REVENUE OVERVIEW */}
       <div style={{ marginBottom: 24 }}>
         <div
           style={{
-            fontSize: 11,
+            fontSize: 11.5,
             fontWeight: 700,
             textTransform: 'uppercase',
             letterSpacing: '0.06em',
@@ -179,7 +311,7 @@ export default async function DashboardPage() {
             marginBottom: 10,
           }}
         >
-          Commercial & Revenue Overview
+          Commercial &amp; Revenue Overview
         </div>
         <div className="kpi-grid">
           <KPICard
@@ -201,9 +333,10 @@ export default async function DashboardPage() {
             value={totalOrders}
             subtext={`Avg Order: ${formatCurrency(averageOrderValue)}`}
             icon={ShoppingBag}
+            accentColor="var(--accent-red)"
           />
           <KPICard
-            label="Pending Receivable"
+            label="Pending Receivables"
             value={formatCurrency(pendingPayments)}
             subtext="Awaiting client payment"
             icon={DollarSign}
@@ -212,11 +345,11 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      {/* SECTION 2: PRODUCTION & SHOP FLOOR METRICS */}
+      {/* B. PRODUCTION & QUALITY PERFORMANCE */}
       <div style={{ marginBottom: 24 }}>
         <div
           style={{
-            fontSize: 11,
+            fontSize: 11.5,
             fontWeight: 700,
             textTransform: 'uppercase',
             letterSpacing: '0.06em',
@@ -224,7 +357,7 @@ export default async function DashboardPage() {
             marginBottom: 10,
           }}
         >
-          Production & Quality Performance
+          Production &amp; Quality Performance
         </div>
         <div className="kpi-grid">
           <KPICard
@@ -253,189 +386,23 @@ export default async function DashboardPage() {
             value={`${totalFilamentWeightKg} kg`}
             subtext={`${lowStockSpools} Spools need reorder`}
             icon={Disc}
-            accentColor={lowStockSpools > 0 ? 'var(--status-warning)' : undefined}
+            accentColor={lowStockSpools > 0 ? 'var(--status-warning)' : 'var(--text-secondary)'}
           />
         </div>
       </div>
 
-      {/* TWO COLUMN GRID: ACTIVE JOBS & RECENT ORDERS */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(480px, 1fr))', gap: 20, marginBottom: 24 }}>
-        {/* Active Print Farm Status */}
-        <div className="card">
-          <div className="card-header">
-            <div className="card-title">
-              <Printer size={16} color="var(--accent-red)" />
-              <span>Print Farm Status</span>
-            </div>
-            <Link href="/printers" style={{ fontSize: 12, color: 'var(--accent-red)', textDecoration: 'none' }}>
-              View All Printers →
-            </Link>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {printers.map((printer) => (
-              <div
-                key={printer.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '10px 12px',
-                  backgroundColor: 'var(--bg-surface)',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border-subtle)',
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: 13 }}>{printer.name}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                    {printer.location || 'Rack 1'} &bull; {printer.nozzleSize}mm {printer.nozzleType}
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div style={{ textAlign: 'right', fontSize: 11, color: 'var(--text-secondary)' }}>
-                    <div>{printer.totalPrintHours}h logged</div>
-                    <div>{printer.successfulJobs} jobs done</div>
-                  </div>
-                  <StatusBadge status={printer.status} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Recent Orders */}
-        <div className="card">
-          <div className="card-header">
-            <div className="card-title">
-              <ShoppingBag size={16} color="var(--accent-red)" />
-              <span>Recent Production Orders</span>
-            </div>
-            <Link href="/orders" style={{ fontSize: 12, color: 'var(--accent-red)', textDecoration: 'none' }}>
-              View All Orders →
-            </Link>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {orders.map((order) => (
-              <div
-                key={order.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '10px 12px',
-                  backgroundColor: 'var(--bg-surface)',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border-subtle)',
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: 13 }}>
-                    <Link href={`/orders/${order.id}`} style={{ color: 'var(--text-primary)', textDecoration: 'none' }}>
-                      {order.orderNumber}
-                    </Link>
-                    <span style={{ fontWeight: 400, color: 'var(--text-muted)', marginLeft: 8 }}>
-                      {order.customer.name}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                    Due: {order.dueDate ? new Date(order.dueDate).toLocaleDateString() : 'Immediate'} &bull; Total: ₹
-                    {order.totalAmount}
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <StatusBadge status={order.paymentStatus} label={`Pay: ${order.paymentStatus}`} />
-                  <StatusBadge status={order.overallStatus} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* LOWER SECTION: CRITICAL TASKS & SYSTEM NOTIFICATIONS */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(480px, 1fr))', gap: 20 }}>
-        {/* Operational Tasks */}
-        <div className="card">
-          <div className="card-header">
-            <div className="card-title">
-              <Clock size={16} color="var(--accent-red)" />
-              <span>Pending Operational Tasks</span>
-            </div>
-            <Link href="/tasks" style={{ fontSize: 12, color: 'var(--accent-red)', textDecoration: 'none' }}>
-              Manage Tasks →
-            </Link>
-          </div>
-
-          {tasks.length === 0 ? (
-            <div style={{ padding: '20px 0', textAlign: 'center', color: 'var(--text-muted)', fontSize: 12.5 }}>
-              All daily shop floor tasks completed!
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {tasks.map((task) => (
-                <div
-                  key={task.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '8px 12px',
-                    backgroundColor: 'var(--bg-surface)',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: 12.5 }}>{task.title}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                      Due: {task.dueDate ? new Date(task.dueDate).toLocaleDateString() : 'Today'}
-                    </div>
-                  </div>
-                  <StatusBadge status={task.priority} />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Real-time Alerts */}
-        <div className="card">
-          <div className="card-header">
-            <div className="card-title">
-              <AlertTriangle size={16} color="var(--status-warning)" />
-              <span>Active Farm Alerts</span>
-            </div>
-            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{notifications.length} Unread</span>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {notifications.length === 0 ? (
-              <div style={{ padding: '20px 0', textAlign: 'center', color: 'var(--text-muted)', fontSize: 12.5 }}>
-                No active warnings. System running within tolerances.
-              </div>
-            ) : (
-              notifications.map((n) => (
-                <div
-                  key={n.id}
-                  style={{
-                    padding: '10px 12px',
-                    backgroundColor: 'var(--bg-surface)',
-                    borderRadius: 'var(--radius-sm)',
-                    borderLeft: `3px solid ${n.type === 'LOW_STOCK' ? 'var(--status-warning)' : 'var(--accent-red)'}`,
-                  }}
-                >
-                  <div style={{ fontWeight: 600, fontSize: 12.5, color: 'var(--text-primary)' }}>{n.title}</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>{n.message}</div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
+      {/* D & LOWER: OPERATIONAL FLOOR LIST / MATRIX VIEW TOGGLE + ALERTS */}
+      <DashboardOpsSections
+        printers={printers}
+        onlinePrinters={onlinePrinters}
+        availablePrinters={availablePrinters}
+        printingPrinters={printingPrinters}
+        availabilityPct={availabilityPct}
+        recentOrders={recentOrders}
+        displayJobs={displayJobs}
+        tasks={tasks}
+        notifications={notifications}
+      />
     </div>
   );
 }

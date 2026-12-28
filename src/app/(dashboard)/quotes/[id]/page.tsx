@@ -311,7 +311,7 @@ export default function QuoteDetailPage() {
       </div>
 
       {/* 2-COLUMN VIEW: PROPOSAL DETAILS & COMMERCIAL SUMMARY */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 24, alignItems: 'flex-start' }}>
+      <div className="dashboard-grid-analytics" style={{ gap: 24, alignItems: 'flex-start' }}>
         {/* LEFT COLUMN: CUSTOMER & LINE ITEMS */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           {/* Customer Card */}

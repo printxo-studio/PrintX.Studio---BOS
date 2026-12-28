@@ -20,12 +20,18 @@ import {
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { KPICard } from '@/components/ui/KPICard';
 import { Modal } from '@/components/ui/Modal';
+import GlideSelect from '@/components/ui/GlideSelect';
+import HoldButton from '@/components/ui/HoldButton';
 import { formatCurrency, calculatePrinterUtilization } from '@/lib/calculations';
+import { PRINTER_STATUSES } from '@/lib/constants';
 
 export default function PrinterFarmPage() {
   const router = useRouter();
   const [printers, setPrinters] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [locationFilter, setLocationFilter] = useState('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Modals
   const [isAddPrinterOpen, setIsAddPrinterOpen] = useState(false);
@@ -157,8 +163,7 @@ export default function PrinterFarmPage() {
     }
   };
 
-  const handleDeletePrinter = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to delete printer "${name}"? This action cannot be undone.`)) return;
+  const performDeletePrinter = async (id: string) => {
     try {
       const res = await fetch(`/api/printers/${id}`, { method: 'DELETE' });
       if (res.ok) {
@@ -172,12 +177,31 @@ export default function PrinterFarmPage() {
     }
   };
 
+  const handleDeletePrinter = async (id: string, name: string) => {
+    if (!confirm(`Are you sure you want to delete printer "${name}"? This action cannot be undone.`)) return;
+    await performDeletePrinter(id);
+  };
+
   // Metrics
   const activePrinters = printers.filter((p) => p.status !== 'OFFLINE' && p.status !== 'ERROR');
   const printingCount = printers.filter((p) => p.status === 'PRINTING').length;
   const totalFarmHours = printers.reduce((sum, p) => sum + (p.totalPrintHours || 0), 0);
   const totalMaintenanceCost = printers.reduce((sum, p) => sum + (p.maintenanceCost || 0), 0);
   const totalJobsCompleted = printers.reduce((sum, p) => sum + (p.successfulJobs || 0), 0);
+
+  const locationsList = Array.from(new Set(printers.map((p) => p.location).filter(Boolean))) as string[];
+  const filteredPrinters = printers.filter((p) => {
+    const q = searchQuery.toLowerCase();
+    const matchSearch =
+      !q ||
+      p.name.toLowerCase().includes(q) ||
+      p.printerCode.toLowerCase().includes(q) ||
+      p.model.toLowerCase().includes(q) ||
+      p.manufacturer.toLowerCase().includes(q);
+    const matchStatus = statusFilter === 'ALL' || p.status === statusFilter;
+    const matchLocation = locationFilter === 'ALL' || p.location === locationFilter;
+    return matchSearch && matchStatus && matchLocation;
+  });
 
   return (
     <div>
@@ -200,40 +224,102 @@ export default function PrinterFarmPage() {
         </button>
       </div>
 
-      {/* KPI Cards */}
-      <div className="kpi-grid">
-        <KPICard
-          label="Farm Machine Fleet"
-          value={`${activePrinters.length} / ${printers.length}`}
-          subtext={`${printingCount} machines printing now`}
-          icon={Printer}
-          accentColor="var(--status-success)"
+      {/* HARDWARE FLEET CAPACITY BANNER */}
+      <div className="dashboard-grid-analytics" style={{ marginBottom: 22 }}>
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Fleet Capacity &amp; Live Readiness</h3>
+              <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                {activePrinters.length} of {printers.length} machines online across studio racks
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <span className="badge badge-purple">{printingCount} Printing</span>
+              <span className="badge badge-success">{printers.filter((p) => p.status === 'AVAILABLE').length} Idle</span>
+              <span className="badge badge-warning">{printers.filter((p) => p.status === 'MAINTENANCE').length} Maintenance</span>
+            </div>
+          </div>
+
+          <div style={{ height: 10, borderRadius: 999, backgroundColor: 'var(--chart-track)', overflow: 'hidden' }}>
+            <div
+              style={{
+                width: `${printers.length > 0 ? Math.round((activePrinters.length / printers.length) * 100) : 0}%`,
+                height: '100%',
+                background: 'linear-gradient(90deg, var(--status-success) 0%, var(--status-info) 100%)',
+                borderRadius: 999,
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, alignItems: 'center' }}>
+          <div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Runtime Logged</div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginTop: 4 }}>{totalFarmHours.toFixed(1)}h</div>
+          </div>
+          <div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Jobs Completed</div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--status-success)', marginTop: 4 }}>{totalJobsCompleted}</div>
+          </div>
+          <div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Maintenance</div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginTop: 4 }}>{formatCurrency(totalMaintenanceCost)}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Fleet Search & Filters */}
+      <div
+        className="card"
+        style={{
+          marginBottom: 18,
+          padding: '12px 16px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 12,
+        }}
+      >
+        <input
+          type="text"
+          className="form-control"
+          placeholder="Search printer code, name, model..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          style={{ maxWidth: 280, height: 34, fontSize: 13 }}
         />
-        <KPICard
-          label="Farm Runtime Logged"
-          value={`${totalFarmHours.toFixed(1)} hrs`}
-          subtext="Cumulative production runtime"
-          icon={Clock}
-          accentColor="var(--status-purple)"
-        />
-        <KPICard
-          label="Successful Farm Jobs"
-          value={totalJobsCompleted}
-          subtext="Total completed build plates"
-          icon={CheckCircle2}
-          accentColor="var(--status-info)"
-        />
-        <KPICard
-          label="Maintenance Expense"
-          value={formatCurrency(totalMaintenanceCost)}
-          subtext="Nozzles, belts & hotends"
-          icon={Wrench}
-        />
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <GlideSelect
+            size="sm"
+            value={statusFilter}
+            onChange={(val) => setStatusFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Statuses' },
+              ...PRINTER_STATUSES.map((s) => ({ value: s.value, label: s.label })),
+            ]}
+            ariaLabel="Filter printers by status"
+          />
+          {locationsList.length > 0 && (
+            <GlideSelect
+              size="sm"
+              value={locationFilter}
+              onChange={(val) => setLocationFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Racks' },
+                ...locationsList.map((loc) => ({ value: loc, label: loc })),
+              ]}
+              ariaLabel="Filter printers by rack"
+            />
+          )}
+        </div>
       </div>
 
       {/* PRINTER MACHINE CARDS GRID (Section 15) */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 18 }}>
-        {printers.map((prt) => {
+        {filteredPrinters.map((prt) => {
           const currentJob = prt.printJobs && prt.printJobs[0];
           const failRate = prt.totalJobs > 0 ? Math.round((prt.failedJobs / prt.totalJobs) * 100) : 0;
 
@@ -264,27 +350,21 @@ export default function PrinterFarmPage() {
                     {prt.printerCode}
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <select
+                    <GlideSelect
+                      size="sm"
+                      align="right"
+                      menuWidth={165}
                       value={prt.status}
-                      onChange={(e) => handleStatusChange(prt.id, e.target.value)}
-                      style={{
-                        backgroundColor: 'var(--bg-surface-elevated)',
-                        color: 'var(--text-primary)',
-                        border: '1px solid var(--border-default)',
-                        borderRadius: 4,
-                        padding: '2px 6px',
-                        fontSize: 11,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        outline: 'none',
-                      }}
-                    >
-                      <option value="AVAILABLE">Available</option>
-                      <option value="PRINTING">Printing</option>
-                      <option value="MAINTENANCE">Maintenance</option>
-                      <option value="CALIBRATION">Calibration</option>
-                      <option value="OFFLINE">Offline</option>
-                    </select>
+                      onChange={(val) => handleStatusChange(prt.id, val)}
+                      options={[
+                        { value: 'AVAILABLE', label: 'Available' },
+                        { value: 'PRINTING', label: 'Printing' },
+                        { value: 'MAINTENANCE', label: 'Maintenance' },
+                        { value: 'CALIBRATION', label: 'Calibration' },
+                        { value: 'OFFLINE', label: 'Offline' },
+                      ]}
+                      ariaLabel="Printer status"
+                    />
                   </div>
                 </div>
 
@@ -376,14 +456,16 @@ export default function PrinterFarmPage() {
                   >
                     <Edit2 size={12} />
                   </button>
-                  <button
-                    onClick={() => handleDeletePrinter(prt.id, prt.name)}
-                    className="btn btn-secondary btn-sm"
-                    style={{ fontSize: 11, padding: '3px 7px', color: 'var(--accent-red)' }}
-                    title="Delete Printer"
+                  <HoldButton
+                    size="xs"
+                    holdTime={1100}
+                    doneLabel="Deleted"
+                    title="Hold to delete printer"
+                    icon={<Trash2 size={12} />}
+                    onHold={() => performDeletePrinter(prt.id)}
                   >
-                    <Trash2 size={12} />
-                  </button>
+                    Del
+                  </HoldButton>
                   <button
                     onClick={() => router.push(`/production/new-job?printerId=${prt.id}`)}
                     className="btn btn-primary btn-sm"

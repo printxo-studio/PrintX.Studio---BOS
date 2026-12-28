@@ -10,15 +10,19 @@ import {
   ArrowRight,
   ShieldCheck,
   Cpu,
-  CheckCircle2,
   AlertCircle,
-  Layers,
+  Sun,
+  Moon,
 } from 'lucide-react';
+import { useTheme } from '@/components/layout/ThemeProvider';
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get('redirect') || '/';
+  const urlError = searchParams.get('error');
+  const deniedEmail = searchParams.get('email');
+  const { theme, setTheme } = useTheme();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,6 +30,23 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!urlError) return;
+    if (urlError === 'access_denied') {
+      setError(
+        `Google account ${deniedEmail || ''} is not authorized in Team & Access Control. Ask the Studio Owner to grant access.`
+      );
+    } else if (urlError === 'google_not_configured') {
+      setError(
+        'Google OAuth is not configured yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to .env to enable Google Sign-In.'
+      );
+    } else if (urlError === 'oauth_cancelled') {
+      setError('Google sign-in was cancelled.');
+    } else {
+      setError('Google sign-in could not be completed. Please try again.');
+    }
+  }, [urlError, deniedEmail]);
 
   // Check if already authenticated
   useEffect(() => {
@@ -61,7 +82,6 @@ function LoginForm() {
         throw new Error(data.error || 'Authentication failed. Please verify credentials.');
       }
 
-      // Success: redirect to target dashboard or root
       router.push(redirectUrl);
       router.refresh();
     } catch (err: any) {
@@ -70,119 +90,152 @@ function LoginForm() {
     }
   };
 
-
   return (
     <div
       style={{
         minHeight: '100vh',
         width: '100%',
-        backgroundColor: '#090a0f',
+        background: 'radial-gradient(circle at 20% 0%, var(--bg-hero) 0%, var(--bg-primary) 55%, var(--bg-canvas) 100%)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         padding: '24px 16px',
         position: 'relative',
         overflow: 'hidden',
-        fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
       }}
     >
-      {/* Background ambient lighting */}
+      {/* Top-right Theme Shift Pill */}
       <div
         style={{
           position: 'absolute',
-          top: '-15%',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          width: '700px',
-          height: '400px',
-          background: 'radial-gradient(circle, rgba(220, 38, 38, 0.15) 0%, rgba(9, 10, 15, 0) 70%)',
-          pointerEvents: 'none',
+          top: 20,
+          right: 20,
+          zIndex: 20,
+          display: 'inline-flex',
+          alignItems: 'center',
+          backgroundColor: 'var(--bg-card)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: 'var(--radius-full)',
+          padding: 4,
+          gap: 2,
+          boxShadow: 'var(--shadow-sm)',
         }}
-      />
+      >
+        <button
+          type="button"
+          onClick={() => setTheme('dark')}
+          title="Dark Theme"
+          style={{
+            width: 30,
+            height: 28,
+            borderRadius: 'var(--radius-full)',
+            border: 'none',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            backgroundColor: theme === 'dark' ? 'var(--bg-surface-elevated)' : 'transparent',
+            color: theme === 'dark' ? 'var(--text-primary)' : 'var(--text-muted)',
+          }}
+        >
+          <Moon size={14} />
+        </button>
+        <button
+          type="button"
+          onClick={() => setTheme('light')}
+          title="Light Theme"
+          style={{
+            width: 30,
+            height: 28,
+            borderRadius: 'var(--radius-full)',
+            border: 'none',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            backgroundColor: theme === 'light' ? 'var(--bg-surface-elevated)' : 'transparent',
+            color: theme === 'light' ? 'var(--text-primary)' : 'var(--text-muted)',
+          }}
+        >
+          <Sun size={14} />
+        </button>
+      </div>
 
-      <div
-        style={{
-          position: 'absolute',
-          bottom: '-20%',
-          right: '10%',
-          width: '500px',
-          height: '400px',
-          background: 'radial-gradient(circle, rgba(59, 130, 246, 0.08) 0%, rgba(9, 10, 15, 0) 70%)',
-          pointerEvents: 'none',
-        }}
-      />
-
-      {/* Login Card */}
+      {/* Floating Login Card */}
       <div
         style={{
           width: '100%',
-          maxWidth: '460px',
-          backgroundColor: '#12141d',
-          border: '1px solid #232738',
-          borderRadius: '18px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.03)',
-          padding: '40px 36px',
+          maxWidth: '440px',
+          backgroundColor: 'var(--bg-card)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: 'var(--radius-lg)',
+          boxShadow: 'var(--shadow-float)',
+          padding: '36px 32px',
           position: 'relative',
           zIndex: 10,
         }}
       >
         {/* Brand Header */}
-        <div style={{ textAlign: 'center', marginBottom: '28px' }}>
+        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
           <div
             style={{
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
               marginBottom: '16px',
+              backgroundColor: theme === 'dark' ? '#FFFFFF' : 'transparent',
+              padding: theme === 'dark' ? '10px 18px' : '0',
+              borderRadius: '16px',
             }}
           >
             <img
               src="/logo.png"
-              alt="PrintX Studio"
+              alt="LAYERS 3D"
               style={{
-                height: '48px',
+                height: '72px',
                 width: 'auto',
-                maxWidth: '220px',
                 objectFit: 'contain',
                 display: 'block',
               }}
             />
           </div>
 
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '4px 12px',
-              borderRadius: '999px',
-              backgroundColor: 'rgba(220, 38, 38, 0.12)',
-              border: '1px solid rgba(220, 38, 38, 0.3)',
-              color: '#f87171',
-              fontSize: '11px',
-              fontWeight: 700,
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-              marginBottom: '12px',
-            }}
-          >
-            <Cpu style={{ width: '12px', height: '12px' }} />
-            Business Operating System (BOS)
+          <div>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '4px 12px',
+                borderRadius: '999px',
+                backgroundColor: 'var(--accent-red-subtle)',
+                border: '1px solid var(--accent-red-border)',
+                color: 'var(--accent-red)',
+                fontSize: '11px',
+                fontWeight: 700,
+                letterSpacing: '0.04em',
+                textTransform: 'uppercase',
+                marginBottom: '10px',
+              }}
+            >
+              <Cpu style={{ width: '12px', height: '12px' }} />
+              Business Operating System (BOS)
+            </div>
           </div>
 
           <h1
             style={{
               fontSize: '22px',
-              fontWeight: 800,
-              color: '#ffffff',
+              fontWeight: 700,
+              color: 'var(--text-primary)',
               margin: '0 0 6px 0',
               letterSpacing: '-0.02em',
             }}
           >
             Studio Operator Access
           </h1>
-          <p style={{ fontSize: '13px', color: '#94a3b8', margin: 0 }}>
-            Sign in to manage print farm, quotations, CRM & orders.
+          <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
+            Sign in with Google or your operator credentials.
           </p>
         </div>
 
@@ -194,12 +247,12 @@ function LoginForm() {
               alignItems: 'flex-start',
               gap: '10px',
               padding: '12px 14px',
-              borderRadius: '10px',
-              backgroundColor: 'rgba(239, 68, 68, 0.12)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              color: '#fca5a5',
-              fontSize: '13px',
-              marginBottom: '20px',
+              borderRadius: '12px',
+              backgroundColor: 'var(--status-danger-bg)',
+              border: '1px solid var(--status-danger-border)',
+              color: 'var(--status-danger)',
+              fontSize: '12.5px',
+              marginBottom: '18px',
             }}
           >
             <AlertCircle style={{ width: '16px', height: '16px', flexShrink: 0, marginTop: '2px' }} />
@@ -207,9 +260,58 @@ function LoginForm() {
           </div>
         )}
 
+        {/* Continue with Google Button */}
+        <a
+          href="/api/auth/google"
+          className="btn btn-secondary btn-lg"
+          style={{
+            width: '100%',
+            justifyContent: 'center',
+            gap: 10,
+            marginBottom: 18,
+            fontWeight: 600,
+          }}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              fill="#4285F4"
+              d="M23.745 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-8.97z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
+            />
+          </svg>
+          Continue with Google
+        </a>
+
+        {/* Divider */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            marginBottom: 18,
+            color: 'var(--text-tertiary)',
+            fontSize: 11.5,
+            fontWeight: 600,
+          }}
+        >
+          <div style={{ flex: 1, height: 1, backgroundColor: 'var(--border-subtle)' }} />
+          <span>or sign in with email</span>
+          <div style={{ flex: 1, height: 1, backgroundColor: 'var(--border-subtle)' }} />
+        </div>
+
         {/* Form */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          {/* Email */}
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
             <label
               htmlFor="email"
@@ -217,7 +319,7 @@ function LoginForm() {
                 display: 'block',
                 fontSize: '12px',
                 fontWeight: 600,
-                color: '#cbd5e1',
+                color: 'var(--text-secondary)',
                 marginBottom: '6px',
               }}
             >
@@ -232,7 +334,7 @@ function LoginForm() {
                   transform: 'translateY(-50%)',
                   width: '16px',
                   height: '16px',
-                  color: '#64748b',
+                  color: 'var(--text-tertiary)',
                 }}
               />
               <input
@@ -240,26 +342,15 @@ function LoginForm() {
                 type="email"
                 required
                 autoComplete="email"
-                placeholder="operator@printx.studio"
+                placeholder="operator@layers3d.studio"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '11px 14px 11px 40px',
-                  backgroundColor: '#181b26',
-                  border: '1px solid #2d3348',
-                  borderRadius: '10px',
-                  color: '#ffffff',
-                  fontSize: '13.5px',
-                  outline: 'none',
-                  transition: 'all 0.2s ease',
-                  boxSizing: 'border-box',
-                }}
+                className="form-control"
+                style={{ paddingLeft: '40px' }}
               />
             </div>
           </div>
 
-          {/* Password */}
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
               <label
@@ -267,7 +358,7 @@ function LoginForm() {
                 style={{
                   fontSize: '12px',
                   fontWeight: 600,
-                  color: '#cbd5e1',
+                  color: 'var(--text-secondary)',
                 }}
               >
                 Password
@@ -282,7 +373,7 @@ function LoginForm() {
                   transform: 'translateY(-50%)',
                   width: '16px',
                   height: '16px',
-                  color: '#64748b',
+                  color: 'var(--text-tertiary)',
                 }}
               />
               <input
@@ -293,18 +384,8 @@ function LoginForm() {
                 placeholder="••••••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '11px 40px 11px 40px',
-                  backgroundColor: '#181b26',
-                  border: '1px solid #2d3348',
-                  borderRadius: '10px',
-                  color: '#ffffff',
-                  fontSize: '13.5px',
-                  outline: 'none',
-                  transition: 'all 0.2s ease',
-                  boxSizing: 'border-box',
-                }}
+                className="form-control"
+                style={{ paddingLeft: '40px', paddingRight: '40px' }}
               />
               <button
                 type="button"
@@ -316,7 +397,7 @@ function LoginForm() {
                   transform: 'translateY(-50%)',
                   background: 'none',
                   border: 'none',
-                  color: '#64748b',
+                  color: 'var(--text-tertiary)',
                   cursor: 'pointer',
                   padding: '4px',
                   display: 'flex',
@@ -334,7 +415,6 @@ function LoginForm() {
             </div>
           </div>
 
-          {/* Remember Me */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <label
               style={{
@@ -343,7 +423,7 @@ function LoginForm() {
                 gap: '8px',
                 cursor: 'pointer',
                 fontSize: '12.5px',
-                color: '#94a3b8',
+                color: 'var(--text-secondary)',
                 userSelect: 'none',
               }}
             >
@@ -352,7 +432,7 @@ function LoginForm() {
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
                 style={{
-                  accentColor: '#dc2626',
+                  accentColor: 'var(--accent-red)',
                   cursor: 'pointer',
                   width: '14px',
                   height: '14px',
@@ -362,28 +442,11 @@ function LoginForm() {
             </label>
           </div>
 
-          {/* Submit Button */}
           <button
             type="submit"
             disabled={isLoading}
-            style={{
-              width: '100%',
-              padding: '12px 18px',
-              backgroundColor: isLoading ? '#991b1b' : '#dc2626',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '10px',
-              fontWeight: 700,
-              fontSize: '14px',
-              cursor: isLoading ? 'not-allowed' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              boxShadow: '0 4px 14px rgba(220, 38, 38, 0.4)',
-              transition: 'all 0.2s ease',
-              marginTop: '6px',
-            }}
+            className="btn btn-primary btn-lg"
+            style={{ width: '100%', marginTop: '4px' }}
           >
             {isLoading ? (
               <>
@@ -391,8 +454,8 @@ function LoginForm() {
                   style={{
                     width: '16px',
                     height: '16px',
-                    border: '2px solid rgba(255,255,255,0.3)',
-                    borderTopColor: '#ffffff',
+                    border: '2px solid rgba(255,255,255,0.35)',
+                    borderTopColor: '#FFFFFF',
                     borderRadius: '50%',
                     animation: 'spin 0.8s linear infinite',
                     display: 'inline-block',
@@ -409,32 +472,25 @@ function LoginForm() {
           </button>
         </form>
 
-
         {/* Security Footer */}
         <div
           style={{
             marginTop: '20px',
+            paddingTop: '16px',
+            borderTop: '1px solid var(--border-subtle)',
             textAlign: 'center',
             fontSize: '11.5px',
-            color: '#64748b',
+            color: 'var(--text-muted)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             gap: '6px',
           }}
         >
-          <ShieldCheck style={{ width: '13px', height: '13px', color: '#22c55e' }} />
-          Encrypted Session &bull; ISO/IEC 27001 Manufacturing Access
+          <ShieldCheck style={{ width: '14px', height: '14px', color: 'var(--status-success)' }} />
+          Encrypted Session &bull; Team Access Controlled
         </div>
       </div>
-
-      <style jsx global>{`
-        @keyframes spin {
-          to {
-            transform: rotate(360deg);
-          }
-        }
-      `}</style>
     </div>
   );
 }
@@ -447,12 +503,11 @@ export default function LoginPage() {
           style={{
             minHeight: '100vh',
             width: '100%',
-            backgroundColor: '#090a0f',
+            backgroundColor: 'var(--bg-primary)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#94a3b8',
-            fontFamily: 'Inter, system-ui, sans-serif',
+            color: 'var(--text-muted)',
             fontSize: '14px',
           }}
         >

@@ -21,6 +21,7 @@ import {
   Moon,
   Trash2,
 } from 'lucide-react';
+import GstClawSwitch from '@/components/ui/GstClawSwitch';
 import { formatCurrency } from '@/lib/calculations';
 
 export default function SettingsPage() {
@@ -31,7 +32,7 @@ export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<'gst' | 'company' | 'pricing' | 'currency'>('gst');
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [autoRemoveBg, setAutoRemoveBg] = useState(true);
-  const [logoPreviewBg, setLogoPreviewBg] = useState<'dark' | 'light'>('dark');
+  const [logoPreviewBg, setLogoPreviewBg] = useState<'dark' | 'light'>('light');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Background removal algorithm on client canvas
@@ -259,14 +260,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Tabs */}
-      <div
-        style={{
-          display: 'flex',
-          gap: 8,
-          borderBottom: '1px solid var(--border-subtle)',
-          marginBottom: 24,
-        }}
-      >
+      <div className="tabs-container">
         {[
           { id: 'gst', label: 'GST Compliance & Taxes', icon: Shield },
           { id: 'company', label: 'Company Profile & Branding', icon: Building2 },
@@ -279,21 +273,10 @@ export default function SettingsPage() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '10px 18px',
-                fontSize: 13,
-                fontWeight: 600,
-                color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
-                backgroundColor: 'transparent',
-                border: 'none',
-                borderBottom: isActive ? '2px solid var(--accent-red)' : '2px solid transparent',
-                cursor: 'pointer',
-              }}
+              className={`tab-btn ${isActive ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}
             >
-              <Icon size={16} color={isActive ? 'var(--accent-red)' : 'var(--text-muted)'} />
+              <Icon size={14} />
               {tab.label}
             </button>
           );
@@ -344,38 +327,16 @@ export default function SettingsPage() {
                 </p>
               </div>
 
-              {/* The Master Toggle Switch */}
+              {/* The Master Mechanical Claw GST Switch */}
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-                <button
-                  type="button"
-                  onClick={handleToggleGst}
-                  style={{
-                    width: 64,
-                    height: 34,
-                    borderRadius: 20,
-                    backgroundColor: settings.gstEnabled ? 'var(--status-success)' : 'var(--border-strong)',
-                    position: 'relative',
-                    border: 'none',
-                    cursor: 'pointer',
-                    transition: 'all 0.25s ease',
-                    boxShadow: settings.gstEnabled ? '0 0 12px rgba(16, 185, 129, 0.4)' : 'none',
-                  }}
-                >
-                  <div
-                    style={{
-                      width: 26,
-                      height: 26,
-                      borderRadius: '50%',
-                      backgroundColor: '#ffffff',
-                      position: 'absolute',
-                      top: 4,
-                      left: settings.gstEnabled ? 34 : 4,
-                      transition: 'all 0.25s ease',
-                    }}
-                  />
-                </button>
+                <GstClawSwitch
+                  checked={Boolean(settings.gstEnabled)}
+                  onChange={() => handleToggleGst()}
+                  sizePx={5.2}
+                  ariaLabel="Toggle Master GST Mode"
+                />
                 <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)' }}>
-                  Click to Toggle
+                  {settings.gstEnabled ? 'GST Enabled (18%)' : 'Non-GST Mode'}
                 </span>
               </div>
             </div>
@@ -527,9 +488,9 @@ export default function SettingsPage() {
                   style={{
                     padding: '3px 8px',
                     fontSize: 11,
-                    backgroundColor: logoPreviewBg === 'dark' ? 'var(--bg-surface)' : 'transparent',
+                    backgroundColor: logoPreviewBg === 'dark' ? '#171617' : 'transparent',
                     color: logoPreviewBg === 'dark' ? '#ffffff' : 'var(--text-muted)',
-                    border: logoPreviewBg === 'dark' ? '1px solid var(--border-subtle)' : 'none',
+                    border: logoPreviewBg === 'dark' ? '1px solid #171617' : 'none',
                   }}
                 >
                   <Moon size={12} style={{ marginRight: 4 }} /> Dark Theme
@@ -552,7 +513,7 @@ export default function SettingsPage() {
             </div>
 
             {/* Logo Display & Actions Container */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 320px) 1fr', gap: 24, alignItems: 'center' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 24, alignItems: 'center' }}>
               {/* Dynamic Logo Preview Area */}
               <div
                 style={{
@@ -620,7 +581,7 @@ export default function SettingsPage() {
                     onClick={handleResetLogo}
                     className="btn btn-secondary btn-sm"
                     style={{ display: 'flex', alignItems: 'center', gap: 6 }}
-                    title="Restore default PRINTXO Studio logo"
+                    title="Restore default LAYERS 3D logo"
                   >
                     <RotateCcw size={14} /> Restore Default Logo
                   </button>

@@ -19,12 +19,18 @@ import {
   ArrowUpDown,
   History,
   Info,
+  List,
+  FolderOpen,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { KPICard } from '@/components/ui/KPICard';
 import { Modal } from '@/components/ui/Modal';
+import GlideSelect from '@/components/ui/GlideSelect';
+import HoldButton from '@/components/ui/HoldButton';
+import { FolderDeck, FolderGroup } from '@/components/ui/FolderDeck';
 import { formatCurrency } from '@/lib/calculations';
 import { FILAMENT_STATUSES } from '@/lib/constants';
+import { DATE_RANGE_OPTIONS, matchesDateRange } from '@/lib/dateFilters';
 
 interface FilamentSpool {
   id: string;
@@ -60,6 +66,9 @@ export default function FilamentPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [materialFilter, setMaterialFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [dryingFilter, setDryingFilter] = useState('ALL');
+  const [dateRange, setDateRange] = useState('ALL');
+  const [viewMode, setViewMode] = useState<'table' | 'folder'>('table');
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -202,14 +211,18 @@ export default function FilamentPage() {
     }
   };
 
-  const handleDeleteSpool = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this spool record?')) return;
+  const performDeleteSpool = async (id: string) => {
     try {
       const res = await fetch(`/api/filament/${id}`, { method: 'DELETE' });
       if (res.ok) loadSpools();
     } catch (err) {
       console.error(err);
     }
+  };
+
+  const handleDeleteSpool = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this spool record?')) return;
+    await performDeleteSpool(id);
   };
 
   // KPIs
@@ -236,8 +249,10 @@ export default function FilamentPage() {
 
     const matchesMaterial = materialFilter === 'ALL' || s.material === materialFilter;
     const matchesStatus = statusFilter === 'ALL' || s.status === statusFilter;
+    const matchesDrying = dryingFilter === 'ALL' || s.dryingStatus === dryingFilter;
+    const matchesDate = matchesDateRange(s.purchaseDate || s.lastDriedAt, dateRange);
 
-    return matchesSearch && matchesMaterial && matchesStatus;
+    return matchesSearch && matchesMaterial && matchesStatus && matchesDrying && matchesDate;
   });
 
   const materialsList = Array.from(new Set(spools.map((s) => s.material)));
@@ -287,62 +302,106 @@ export default function FilamentPage() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className="pill-group">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`pill-btn ${viewMode === 'table' ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            >
+              <List size={13} /> Table
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('folder')}
+              className={`pill-btn ${viewMode === 'folder' ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            >
+              <FolderOpen size={13} /> Folders
+            </button>
+          </div>
           <button
             onClick={() => setIsAddModalOpen(true)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '9px 18px',
-              backgroundColor: 'var(--accent-red)',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: 13,
-              fontWeight: 600,
-              cursor: 'pointer',
-              boxShadow: '0 2px 10px var(--accent-red-glow)',
-            }}
+            className="btn btn-primary btn-sm"
           >
-            <Plus size={16} />
+            <Plus size={15} />
             Add New Spool
           </button>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: 16,
-        }}
-      >
-        <KPICard
-          label="Active Spools"
-          value={totalActiveSpools}
-          subtext="In stock or on printers"
-          icon={Disc}
-        />
-        <KPICard
-          label="Filament in Stock"
-          value={`${totalWeightKg} kg`}
-          subtext="Live net available mass"
-          icon={Scale}
-        />
-        <KPICard
-          label="Low Stock Alert"
-          value={lowSpools}
-          subtext={`Under reorder threshold`}
-          icon={AlertTriangle}
-        />
-        <KPICard
-          label="Filament Inventory Value"
-          value={formatCurrency(totalValue)}
-          subtext="Net prorated material value"
-          icon={Layers}
-        />
+      {/* POLYMER PANTRY VISUAL RACK */}
+      <div className="card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+          <div>
+            <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Polymer Pantry &amp; Mass Reserve</h3>
+            <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+              {totalActiveSpools} active spools &bull; {totalWeightKg} kg total &bull; {formatCurrency(totalValue)} prorated value &bull;{' '}
+              <strong style={{ color: lowSpools > 0 ? 'var(--status-warning)' : 'var(--status-success)' }}>{lowSpools} low</strong>
+            </p>
+          </div>
+          {materialFilter !== 'ALL' && (
+            <button onClick={() => setMaterialFilter('ALL')} className="btn btn-secondary btn-sm">
+              Show All Polymers
+            </button>
+          )}
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 12 }}>
+          {materialsList.map((mat) => {
+            const matSpools = spools.filter((s) => s.material === mat && s.status !== 'EMPTY');
+            const matWeightG = matSpools.reduce((sum, s) => sum + s.currentWeightG, 0);
+            const matCapG = Math.max(1, matSpools.reduce((sum, s) => sum + s.initialWeightG, 0));
+            const pct = Math.round((matWeightG / matCapG) * 100);
+            const active = materialFilter === mat;
+            const colors = Array.from(new Set(matSpools.map((s) => s.colorHex || '#171617'))).slice(0, 5);
+
+            return (
+              <div
+                key={mat}
+                onClick={() => setMaterialFilter(active ? 'ALL' : mat)}
+                style={{
+                  padding: '14px 16px',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: active ? 'var(--accent-red-subtle)' : 'var(--bg-surface-elevated)',
+                  border: active ? '1px solid var(--accent-red)' : '1px solid var(--border-subtle)',
+                  cursor: 'pointer',
+                  transition: 'all var(--transition-fast)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontWeight: 700, fontSize: 14, color: active ? 'var(--accent-red)' : 'var(--text-primary)' }}>
+                    {mat}
+                  </span>
+                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)' }}>
+                    {matSpools.length} spools
+                  </span>
+                </div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 6 }}>
+                  {(matWeightG / 1000).toFixed(2)} kg
+                </div>
+                <div style={{ height: 6, borderRadius: 999, backgroundColor: 'var(--chart-track)', overflow: 'hidden', marginBottom: 8 }}>
+                  <div style={{ width: `${pct}%`, height: '100%', backgroundColor: pct < 25 ? 'var(--status-warning)' : 'var(--accent-red)', borderRadius: 999 }} />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  {colors.map((hex, i) => (
+                    <span
+                      key={i}
+                      style={{
+                        width: 11,
+                        height: 11,
+                        borderRadius: '50%',
+                        backgroundColor: hex,
+                        border: '1px solid var(--border-default)',
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Filter and Search Bar */}
@@ -390,49 +449,50 @@ export default function FilamentPage() {
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Filter size={15} color="var(--text-tertiary)" />
-            <select
+            <GlideSelect
+              size="sm"
               value={materialFilter}
-              onChange={(e) => setMaterialFilter(e.target.value)}
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-sm)',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-                padding: '6px 10px',
-                outline: 'none',
-              }}
-            >
-              <option value="ALL">All Materials</option>
-              {materialsList.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setMaterialFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Materials' },
+                ...materialsList.map((m) => ({ value: m, label: m })),
+              ]}
+              ariaLabel="Filter by material"
+            />
 
-            <select
+            <GlideSelect
+              size="sm"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-sm)',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-                padding: '6px 10px',
-                outline: 'none',
-              }}
-            >
-              <option value="ALL">All Statuses</option>
-              {FILAMENT_STATUSES.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setStatusFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Statuses' },
+                ...FILAMENT_STATUSES.map((s) => ({ value: s.value, label: s.label })),
+              ]}
+              ariaLabel="Filter by spool status"
+            />
+
+            <GlideSelect
+              size="sm"
+              value={dryingFilter}
+              onChange={(val) => setDryingFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Moisture' },
+                { value: 'DRIED', label: 'Dried' },
+                { value: 'IN_DRYER', label: 'In Dryer' },
+                { value: 'NEEDS_DRYING', label: 'Needs Drying' },
+              ]}
+              ariaLabel="Filter by drying status"
+            />
+
+            <GlideSelect
+              size="sm"
+              value={dateRange}
+              onChange={(val) => setDateRange(val)}
+              options={DATE_RANGE_OPTIONS}
+              ariaLabel="Filter spools by date"
+            />
           </div>
         </div>
 
@@ -441,7 +501,70 @@ export default function FilamentPage() {
         </div>
       </div>
 
-      {/* Spools Table */}
+      {/* Spools Table or Folder View */}
+      {viewMode === 'folder' ? (
+        <FolderDeck
+          folderSize={1.22}
+          variant="glass"
+          emptyMessage="No filament spools match your selected filters."
+          groups={(() => {
+            const mats = Array.from(new Set(filteredSpools.map((s) => s.material || 'PLA')));
+            return mats.map((mat, idx) => {
+              const rows = filteredSpools.filter((s) => (s.material || 'PLA') === mat);
+              return {
+                id: mat,
+                label: `${mat} (${rows.length})`,
+                color: ['#DC143C', '#2563EB', '#059669', '#D97706', '#7C3AED'][idx % 5],
+                records: rows.map((s) => {
+                  const pct = s.initialWeightG > 0 ? Math.round((s.currentWeightG / s.initialWeightG) * 100) : 0;
+                  return {
+                    id: s.id,
+                    code: s.spoolCode,
+                    title: `${s.brand} ${s.color}`,
+                    subtitle: `${s.material} • ${s.storageLocation || 'Workshop Shelf'}`,
+                    badge: s.status,
+                    secondaryBadge: s.dryingStatus,
+                    details: [
+                      { label: 'Remaining', value: `${s.currentWeightG}g / ${s.initialWeightG}g` },
+                      { label: 'Cost / Rate', value: `${formatCurrency(s.spoolCost)} (₹${s.costPerGram || s.calculatedCostPerGram}/g)` },
+                    ],
+                    progress: {
+                      percent: pct,
+                      color: pct <= 20 ? '#EF4444' : pct <= 45 ? '#D97706' : '#059669',
+                      label: 'Spool Mass',
+                    },
+                    metricPrimary: `${s.currentWeightG}g`,
+                    metricSecondary: `${pct}% left`,
+                    accent: s.colorHex || 'var(--accent-red)',
+                    actions: [
+                      {
+                        label: 'Weigh',
+                        variant: 'primary' as const,
+                        onClick: () => {
+                          setSelectedSpool(s);
+                          setWeightInput(String(s.currentWeightG));
+                          setIsWeighModalOpen(true);
+                        },
+                      },
+                      {
+                        label: 'Dry',
+                        variant: 'secondary' as const,
+                        onClick: () => {
+                          setSelectedSpool(s);
+                          setDryingInput(s.dryingStatus);
+                          setIsDryModalOpen(true);
+                        },
+                      },
+                      { label: 'Edit', variant: 'secondary' as const, onClick: () => handleOpenEditSpool(s) },
+                    ],
+                    onOpen: () => handleOpenEditSpool(s),
+                  };
+                }),
+              } as FolderGroup;
+            });
+          })()}
+        />
+      ) : (
       <div
         style={{
           backgroundColor: 'var(--bg-surface)',
@@ -559,8 +682,8 @@ export default function FilamentPage() {
                               width: 14,
                               height: 14,
                               borderRadius: '50%',
-                              backgroundColor: spool.colorHex || '#18181b',
-                              border: '1px solid rgba(255,255,255,0.2)',
+                              backgroundColor: spool.colorHex || '#171617',
+                              border: '1px solid var(--border-default)',
                               display: 'inline-block',
                             }}
                           />
@@ -700,20 +823,16 @@ export default function FilamentPage() {
                             <Edit2 size={14} />
                           </button>
 
-                          <button
-                            title="Delete Spool"
-                            onClick={() => handleDeleteSpool(spool.id)}
-                            style={{
-                              padding: '5px 8px',
-                              backgroundColor: 'var(--bg-surface-elevated)',
-                              border: '1px solid var(--border-subtle)',
-                              borderRadius: 4,
-                              color: 'var(--accent-red)',
-                              cursor: 'pointer',
-                            }}
+                          <HoldButton
+                            size="xs"
+                            holdTime={1100}
+                            doneLabel="Deleted"
+                            title="Hold to delete spool"
+                            icon={<Trash2 size={12} />}
+                            onHold={() => performDeleteSpool(spool.id)}
                           >
-                            <Trash2 size={14} />
-                          </button>
+                            Del
+                          </HoldButton>
                         </div>
                       </td>
                     </tr>
@@ -724,6 +843,7 @@ export default function FilamentPage() {
           </table>
         </div>
       </div>
+      )}
 
       {/* ADD SPOOL MODAL */}
       <Modal

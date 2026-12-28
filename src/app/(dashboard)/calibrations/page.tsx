@@ -22,10 +22,16 @@ import {
   Calendar,
   Edit2,
   Trash2,
+  List,
+  FolderOpen,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { KPICard } from '@/components/ui/KPICard';
 import { Modal } from '@/components/ui/Modal';
+import GlideSelect from '@/components/ui/GlideSelect';
+import HoldButton from '@/components/ui/HoldButton';
+import { FolderDeck, FolderGroup } from '@/components/ui/FolderDeck';
+import { DATE_RANGE_OPTIONS, matchesDateRange } from '@/lib/dateFilters';
 
 const CALIBRATION_TYPES = [
   { id: 'ALL', name: 'All Calibration Types' },
@@ -51,6 +57,9 @@ export default function CalibrationsPage() {
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [printerFilter, setPrinterFilter] = useState('ALL');
+  const [resultFilter, setResultFilter] = useState('ALL');
+  const [dateRange, setDateRange] = useState('ALL');
+  const [viewMode, setViewMode] = useState<'table' | 'folder'>('table');
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -173,8 +182,7 @@ export default function CalibrationsPage() {
     }
   };
 
-  const handleDeleteCal = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this calibration record?')) return;
+  const performDeleteCal = async (id: string) => {
     try {
       const res = await fetch(`/api/calibrations/${id}`, { method: 'DELETE' });
       if (res.ok) loadData();
@@ -184,13 +192,18 @@ export default function CalibrationsPage() {
     }
   };
 
+  const handleDeleteCal = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this calibration record?')) return;
+    await performDeleteCal(id);
+  };
+
   // KPIs
   const totalCals = calibrations.length;
   const approvedCals = calibrations.filter((c) => c.approvalStatus === 'APPROVED' || c.approvalStatus === 'ACTIVE').length;
   const passedCals = calibrations.filter((c) => c.result === 'PASSED').length;
   const passRate = totalCals > 0 ? Math.round((passedCals / totalCals) * 100) : 100;
 
-  // Filtered by Search
+  // Filtered by Search, Result & Date
   const filteredCalibrations = calibrations.filter((c) => {
     const q = searchQuery.toLowerCase();
     const matchesSearch =
@@ -199,7 +212,9 @@ export default function CalibrationsPage() {
       c.material.toLowerCase().includes(q) ||
       (c.printer && c.printer.name.toLowerCase().includes(q)) ||
       (c.operator && c.operator.toLowerCase().includes(q));
-    return matchesSearch;
+    const matchesResult = resultFilter === 'ALL' || c.result === resultFilter;
+    const matchesDate = matchesDateRange(c.createdAt || c.testedAt, dateRange);
+    return matchesSearch && matchesResult && matchesDate;
   });
 
   return (
@@ -247,7 +262,25 @@ export default function CalibrationsPage() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className="pill-group">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`pill-btn ${viewMode === 'table' ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            >
+              <List size={13} /> Table
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('folder')}
+              className={`pill-btn ${viewMode === 'folder' ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            >
+              <FolderOpen size={13} /> Folders
+            </button>
+          </div>
           <button
             onClick={() => setIsAddModalOpen(true)}
             style={{
@@ -370,47 +403,61 @@ export default function CalibrationsPage() {
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Filter size={15} color="var(--text-tertiary)" />
-            <select
+            <GlideSelect
+              size="sm"
+              menuWidth={240}
               value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-sm)',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-                padding: '6px 10px',
-                outline: 'none',
-              }}
-            >
-              {CALIBRATION_TYPES.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setTypeFilter(val)}
+              options={CALIBRATION_TYPES.map((t) => ({ value: t.id, label: t.name }))}
+              ariaLabel="Calibration type filter"
+            />
 
-            <select
+            <GlideSelect
+              size="sm"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-sm)',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-                padding: '6px 10px',
-                outline: 'none',
-              }}
-            >
-              <option value="ALL">All Approvals</option>
-              <option value="APPROVED">Approved</option>
-              <option value="TESTING">Testing</option>
-              <option value="DRAFT">Draft</option>
-              <option value="RETIRED">Retired</option>
-            </select>
+              onChange={(val) => setStatusFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Approvals' },
+                { value: 'APPROVED', label: 'Approved' },
+                { value: 'TESTING', label: 'Testing' },
+                { value: 'DRAFT', label: 'Draft' },
+                { value: 'RETIRED', label: 'Retired' },
+              ]}
+              ariaLabel="Approval status filter"
+            />
+
+            <GlideSelect
+              size="sm"
+              value={printerFilter}
+              onChange={(val) => setPrinterFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Printers' },
+                ...printers.map((p) => ({ value: p.id, label: p.name })),
+              ]}
+              ariaLabel="Printer filter"
+            />
+
+            <GlideSelect
+              size="sm"
+              value={resultFilter}
+              onChange={(val) => setResultFilter(val)}
+              options={[
+                { value: 'ALL', label: 'All Results' },
+                { value: 'PASSED', label: 'Passed' },
+                { value: 'FAILED', label: 'Failed' },
+              ]}
+              ariaLabel="Result filter"
+            />
+
+            <GlideSelect
+              size="sm"
+              value={dateRange}
+              onChange={(val) => setDateRange(val)}
+              options={DATE_RANGE_OPTIONS}
+              ariaLabel="Date filter"
+            />
           </div>
         </div>
 
@@ -419,7 +466,65 @@ export default function CalibrationsPage() {
         </div>
       </div>
 
-      {/* Calibrations Table */}
+      {/* Calibrations Table or Folder View */}
+      {viewMode === 'folder' ? (
+        <FolderDeck
+          folderSize={1.22}
+          variant="glass"
+          emptyMessage="No calibration runs match your active filters."
+          groups={(() => {
+            const types = Array.from(new Set(filteredCalibrations.map((c) => c.calibrationType || 'OTHER')));
+            return types.map((tp, idx) => {
+              const rows = filteredCalibrations.filter((c) => (c.calibrationType || 'OTHER') === tp);
+              const labelMeta = CALIBRATION_TYPES.find((t) => t.id === tp)?.name || tp.replace('_', ' ');
+              return {
+                id: tp,
+                label: `${labelMeta} (${rows.length})`,
+                color: ['#DC143C', '#2563EB', '#059669', '#D97706', '#7C3AED'][idx % 5],
+                records: rows.map((c) => ({
+                  id: c.id,
+                  code: c.calibrationCode,
+                  title: c.parameterName,
+                  subtitle: `${c.printer?.name || 'All Farm'} • ${c.material}`,
+                  badge: c.approvalStatus || c.result,
+                  secondaryBadge: c.result,
+                  details: [
+                    { label: 'Measured', value: String(c.measuredValue || '—') },
+                    { label: 'Recommended', value: String(c.recommendedValue || '—') },
+                    { label: 'Tolerance', value: c.tolerance || 'Standard' },
+                  ],
+                  progress: {
+                    percent: c.result === 'PASSED' ? 100 : 35,
+                    color: c.result === 'PASSED' ? '#059669' : '#DC2626',
+                    label: c.result === 'PASSED' ? 'In Spec' : 'Out of Spec',
+                  },
+                  metricPrimary: c.recommendedValue,
+                  metricSecondary: `Prev: ${c.previousValue || '-'}`,
+                  accent: c.result === 'PASSED' ? 'var(--status-success)' : 'var(--accent-red)',
+                  actions: [
+                    ...(c.approvalStatus !== 'APPROVED'
+                      ? [{ label: 'Approve', variant: 'primary' as const, onClick: () => handleApprove(c.id) }]
+                      : []),
+                    {
+                      label: 'Specs',
+                      variant: 'secondary' as const,
+                      onClick: () => {
+                        setSelectedCal(c);
+                        setIsDetailModalOpen(true);
+                      },
+                    },
+                    { label: 'Edit', variant: 'secondary' as const, onClick: () => handleOpenEditCal(c) },
+                  ],
+                  onOpen: () => {
+                    setSelectedCal(c);
+                    setIsDetailModalOpen(true);
+                  },
+                })),
+              } as FolderGroup;
+            });
+          })()}
+        />
+      ) : (
       <div
         style={{
           backgroundColor: 'var(--bg-surface)',
@@ -626,20 +731,16 @@ export default function CalibrationsPage() {
                           <Edit2 size={13} />
                         </button>
 
-                        <button
-                          title="Delete Calibration"
-                          onClick={() => handleDeleteCal(cal.id)}
-                          style={{
-                            padding: '5px 8px',
-                            backgroundColor: 'var(--bg-surface-elevated)',
-                            border: '1px solid var(--border-subtle)',
-                            borderRadius: 4,
-                            color: 'var(--accent-red)',
-                            cursor: 'pointer',
-                          }}
+                        <HoldButton
+                          size="xs"
+                          holdTime={1100}
+                          doneLabel="Deleted"
+                          title="Hold to delete calibration"
+                          icon={<Trash2 size={12} />}
+                          onHold={() => performDeleteCal(cal.id)}
                         >
-                          <Trash2 size={13} />
-                        </button>
+                          Del
+                        </HoldButton>
                       </div>
                     </td>
                   </tr>
@@ -649,6 +750,7 @@ export default function CalibrationsPage() {
           </table>
         </div>
       </div>
+      )}
 
       {/* ADD CALIBRATION MODAL */}
       <Modal

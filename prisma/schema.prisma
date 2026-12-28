@@ -909,3 +909,38 @@ model Review {
   @@index([productId])
 }
 
+// ==========================================
+// 19. COLLEAGUE ACCESSIBILITY & GOOGLE AUTH REGISTRY
+// ==========================================
+model ColleagueAccess {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  name              String
+  role              String    @default("PRODUCTION") // OWNER, ADMIN, MANAGER, PRODUCTION, DESIGNER, QUALITY, SALES, FINANCE, VIEWER
+  department        String?
+  avatarUrl         String?
+  active            Boolean   @default(true)
+  allowGoogleLogin  Boolean   @default(true)
+  allowPasswordLogin Boolean  @default(false)
+  allowedModules    String    @default("[\"overview\",\"manufacturing\"]") // JSON array of module groups or ["ALL"]
+  canEdit           Boolean   @default(true)
+  canDelete         Boolean   @default(false)
+  canViewFinancials Boolean   @default(false)
+  notes             String?
+  invitedBy         String?
+  lastLoginAt       DateTime?
+  lastAuthProvider  String?   // GOOGLE, PASSWORD
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model AccessAuditLog {
+  id          String    @id @default(cuid())
+  actorEmail  String
+  targetEmail String
+  action      String    // GRANT_ACCESS, UPDATE_PERMISSIONS, REVOKE_ACCESS, RESTORE_ACCESS, GOOGLE_LOGIN, GOOGLE_DENIED
+  details     String?
+  createdAt   DateTime  @default(now())
+}
+
+

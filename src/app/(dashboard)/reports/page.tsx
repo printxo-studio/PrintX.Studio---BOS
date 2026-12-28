@@ -58,7 +58,7 @@ export default function ReportsPage() {
     if (!data) return;
     const k = data.kpis;
     const rows = [
-      ['PRINTXO - BUSINESS REPORT EXPORT'],
+      ['LAYERS 3D - BUSINESS REPORT EXPORT'],
       ['Report Type', data.reportType],
       ['Period', `${data.period.formattedStart} to ${data.period.formattedEnd}`],
       ['Generated At', new Date().toISOString()],
@@ -104,7 +104,7 @@ export default function ReportsPage() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `printxo-report-${reportType.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `layers3d-report-${reportType.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -116,7 +116,7 @@ export default function ReportsPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `printxo-report-${reportType.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `layers3d-report-${reportType.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.json`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -126,7 +126,7 @@ export default function ReportsPage() {
   const tables = data?.tables || {};
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div style={{ maxWidth: '1400px', margin: '0 auto' }}>
       {/* Non-printable Control Bar */}
       <div className="no-print" style={{ marginBottom: 24 }}>
         <div
@@ -253,11 +253,8 @@ export default function ReportsPage() {
       ) : data ? (
         /* Printable Report Document Container */
         <div
-          className="printable-report"
+          className="card printable-report"
           style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 'var(--radius-md)',
             padding: '40px',
           }}
         >
@@ -274,22 +271,14 @@ export default function ReportsPage() {
           >
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 6,
-                    backgroundColor: 'var(--accent-red)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Flame size={20} color="#ffffff" />
-                </div>
+                <img
+                  src="/logo-icon.png"
+                  alt="LAYERS 3D"
+                  style={{ width: 36, height: 36, objectFit: 'contain' }}
+                />
                 <div>
-                  <h2 style={{ fontSize: 20, fontWeight: 900, margin: 0, letterSpacing: '0.04em' }}>
-                    {company.name} <span style={{ color: 'var(--accent-red)' }}>BOS</span>
+                  <h2 style={{ fontSize: 20, fontWeight: 900, margin: 0, letterSpacing: '0.03em' }}>
+                    {company.name || 'LAYERS 3D'} <span style={{ color: 'var(--accent-red)' }}>BOS</span>
                   </h2>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                     {company.legalName} &bull; GSTIN: <strong>{company.gstin}</strong>
@@ -333,7 +322,7 @@ export default function ReportsPage() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(4, 1fr)',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
               gap: 16,
               marginBottom: '32px',
             }}

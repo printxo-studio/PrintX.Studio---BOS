@@ -103,7 +103,7 @@ export default function InvoicePrintPage() {
             >
               <img
                 src={settings?.logoUrl || '/logo.png'}
-                alt="PrintX Studio"
+                alt="LAYERS 3D"
                 style={{ height: 54, width: 'auto', maxWidth: 200, objectFit: 'contain' }}
               />
             </div>
@@ -357,7 +357,7 @@ export default function InvoicePrintPage() {
 
         <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'flex-end' }}>
           <div style={{ width: 160, borderBottom: '1px solid #cbd5e1', marginBottom: 6 }} />
-          <div style={{ fontWeight: 800, color: '#0f172a' }}>For PRINTXO</div>
+          <div style={{ fontWeight: 800, color: '#171617' }}>For {settings?.legalName || 'LAYERS 3D'}</div>
           <div style={{ fontSize: 10.5, color: '#64748b' }}>Authorized Signatory</div>
         </div>
       </div>

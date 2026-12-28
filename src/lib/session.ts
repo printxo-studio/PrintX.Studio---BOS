@@ -9,6 +9,11 @@ export interface SessionPayload {
   email: string;
   name: string;
   role: string;
+  allowedModules?: string[];
+  canEdit?: boolean;
+  canDelete?: boolean;
+  canViewFinancials?: boolean;
+  authProvider?: 'PASSWORD' | 'GOOGLE';
   exp: number; // timestamp in ms
 }
 
