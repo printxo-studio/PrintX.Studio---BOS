@@ -275,13 +275,7 @@ export default function PrintProfilesPage() {
       </div>
 
       {/* KPI Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: 16,
-        }}
-      >
+      <div className="kpi-grid" style={{ marginBottom: 0 }}>
         <KPICard
           label="Total Profiles"
           value={totalProfiles}
@@ -308,102 +302,69 @@ export default function PrintProfilesPage() {
         />
       </div>
 
-      {/* Filter and Search Bar */}
-      <div
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: 'var(--radius-md)',
-          padding: 16,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 14,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 260 }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              backgroundColor: 'var(--bg-canvas)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '6px 12px',
-              width: '100%',
-              maxWidth: 360,
-            }}
-          >
-            <Search size={16} color="var(--text-tertiary)" />
+      {/* Filter and Search Bar (Quality/TQM Unified Layout) */}
+      <div className="filter-bar-card">
+        <div className="filter-bar-top">
+          <div className="filter-search-box">
+            <Search size={15} color="var(--text-tertiary)" style={{ flexShrink: 0 }} />
             <input
               type="text"
               placeholder="Search profile name, machine, material..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              style={{
-                backgroundColor: 'transparent',
-                border: 'none',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-                outline: 'none',
-                width: '100%',
-              }}
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <Filter size={15} color="var(--text-tertiary)" />
-            <GlideSelect
-              size="sm"
-              value={materialFilter}
-              onChange={(val) => setMaterialFilter(val)}
-              options={[
-                { value: 'ALL', label: 'All Materials' },
-                ...materialsList.map((m) => ({ value: m, label: m })),
-              ]}
-              ariaLabel="Filter by material"
-            />
-
-            <GlideSelect
-              size="sm"
-              menuWidth={196}
-              value={statusFilter}
-              onChange={(val) => setStatusFilter(val)}
-              options={[
-                { value: 'ALL', label: 'All Statuses' },
-                { value: 'PRODUCTION', label: 'Production Certified' },
-                { value: 'APPROVED', label: 'Approved' },
-                { value: 'TESTING', label: 'Testing' },
-                { value: 'DRAFT', label: 'Draft' },
-              ]}
-              ariaLabel="Filter by certification status"
-            />
-
-            <GlideSelect
-              size="sm"
-              value={slicerFilter}
-              onChange={(val) => setSlicerFilter(val)}
-              options={[
-                { value: 'ALL', label: 'All Slicers' },
-                ...slicersList.map((s) => ({ value: s, label: s })),
-              ]}
-              ariaLabel="Filter by slicer"
-            />
-
-            <GlideSelect
-              size="sm"
-              value={dateRange}
-              onChange={(val) => setDateRange(val)}
-              options={DATE_RANGE_OPTIONS}
-              ariaLabel="Filter profiles by date"
-            />
+          <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
+            Showing {filteredProfiles.length} profiles
           </div>
         </div>
 
-        <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
-          Showing {filteredProfiles.length} profiles
+        <div className="filter-selects-row">
+          <GlideSelect
+            size="sm"
+            value={materialFilter}
+            onChange={(val) => setMaterialFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Materials' },
+              ...materialsList.map((m) => ({ value: m, label: m })),
+            ]}
+            ariaLabel="Filter by material"
+          />
+
+          <GlideSelect
+            size="sm"
+            menuWidth={196}
+            value={statusFilter}
+            onChange={(val) => setStatusFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Statuses' },
+              { value: 'PRODUCTION', label: 'Production Certified' },
+              { value: 'APPROVED', label: 'Approved' },
+              { value: 'TESTING', label: 'Testing' },
+              { value: 'DRAFT', label: 'Draft' },
+            ]}
+            ariaLabel="Filter by certification status"
+          />
+
+          <GlideSelect
+            size="sm"
+            value={slicerFilter}
+            onChange={(val) => setSlicerFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Slicers' },
+              ...slicersList.map((s) => ({ value: s, label: s })),
+            ]}
+            ariaLabel="Filter by slicer"
+          />
+
+          <GlideSelect
+            size="sm"
+            value={dateRange}
+            onChange={(val) => setDateRange(val)}
+            options={DATE_RANGE_OPTIONS}
+            ariaLabel="Filter profiles by date"
+          />
         </div>
       </div>
 

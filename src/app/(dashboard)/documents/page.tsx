@@ -373,13 +373,7 @@ export default function DocumentsPage() {
       </div>
 
       {/* KPI Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: 16,
-        }}
-      >
+      <div className="kpi-grid">
         <KPICard
           label="Total Operating SOPs"
           value={totalSops}
@@ -431,34 +425,10 @@ export default function DocumentsPage() {
       {activeTab === 'SOPS' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {/* Filter and Search Bar */}
-          <div
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-md)',
-              padding: 16,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 14,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 260 }}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  backgroundColor: 'var(--bg-canvas)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '6px 12px',
-                  width: '100%',
-                  maxWidth: 360,
-                }}
-              >
-                <Search size={16} color="var(--text-tertiary)" />
+          <div className="filter-bar-card">
+            <div className="filter-bar-top">
+              <div className="filter-search-box">
+                <Search size={16} color="var(--text-tertiary)" style={{ flexShrink: 0 }} />
                 <input
                   type="text"
                   placeholder="Search SOP code, title, procedure..."
@@ -475,39 +445,39 @@ export default function DocumentsPage() {
                 />
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <Filter size={15} color="var(--text-tertiary)" />
-                <GlideSelect
-                  size="sm"
-                  menuWidth={210}
-                  value={categoryFilter}
-                  onChange={(val) => setCategoryFilter(val)}
-                  options={SOP_CATEGORIES.map((c) => ({ value: c.id, label: c.name }))}
-                  ariaLabel="Filter SOP category"
-                />
-                <GlideSelect
-                  size="sm"
-                  value={approvalFilter}
-                  onChange={(val) => setApprovalFilter(val)}
-                  options={[
-                    { value: 'ALL', label: 'All Approvals' },
-                    { value: 'APPROVED', label: 'Approved' },
-                    { value: 'DRAFT', label: 'Draft' },
-                  ]}
-                  ariaLabel="Filter SOP approval"
-                />
-                <GlideSelect
-                  size="sm"
-                  value={dateRange}
-                  onChange={(val) => setDateRange(val)}
-                  options={DATE_RANGE_OPTIONS}
-                  ariaLabel="Filter SOP by date"
-                />
+              <div style={{ fontSize: 12, color: 'var(--text-tertiary)', whiteSpace: 'nowrap' }}>
+                Showing {filteredSops.length} procedures
               </div>
             </div>
 
-            <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
-              Showing {filteredSops.length} procedures
+            <div className="filter-selects-row">
+              <Filter size={15} color="var(--text-tertiary)" />
+              <GlideSelect
+                size="sm"
+                menuWidth={210}
+                value={categoryFilter}
+                onChange={(val) => setCategoryFilter(val)}
+                options={SOP_CATEGORIES.map((c) => ({ value: c.id, label: c.name }))}
+                ariaLabel="Filter SOP category"
+              />
+              <GlideSelect
+                size="sm"
+                value={approvalFilter}
+                onChange={(val) => setApprovalFilter(val)}
+                options={[
+                  { value: 'ALL', label: 'All Approvals' },
+                  { value: 'APPROVED', label: 'Approved' },
+                  { value: 'DRAFT', label: 'Draft' },
+                ]}
+                ariaLabel="Filter SOP approval"
+              />
+              <GlideSelect
+                size="sm"
+                value={dateRange}
+                onChange={(val) => setDateRange(val)}
+                options={DATE_RANGE_OPTIONS}
+                ariaLabel="Filter SOP by date"
+              />
             </div>
           </div>
 

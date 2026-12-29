@@ -702,7 +702,7 @@ export default function AnalyticsPage() {
       {activeTab === 'quality' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
           {/* CoQ Header Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
+          <div className="kpi-grid">
             <div className="card" style={{ padding: 18, borderLeft: '3px solid var(--accent-red)' }}>
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Total Cost of Quality (CoQ)</div>
               <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--accent-red)', marginTop: 4 }}>

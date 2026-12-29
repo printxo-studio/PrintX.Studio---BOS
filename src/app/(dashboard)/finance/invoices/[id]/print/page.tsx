@@ -36,6 +36,7 @@ export default function InvoicePrintPage() {
 
   return (
     <div
+      className="print-sheet"
       style={{
         maxWidth: 820,
         margin: '0 auto',
@@ -49,11 +50,13 @@ export default function InvoicePrintPage() {
     >
       {/* Print Toolbar */}
       <div
-        className="no-print"
+        className="no-print print-toolbar"
         style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 12,
           marginBottom: 30,
           paddingBottom: 16,
           borderBottom: '1px solid #e2e8f0',
@@ -72,8 +75,9 @@ export default function InvoicePrintPage() {
           style={{
             backgroundColor: '#e11d48',
             color: '#fff',
-            display: 'flex',
+            display: 'inline-flex',
             alignItems: 'center',
+            justifyContent: 'center',
             gap: 6,
             padding: '7px 16px',
             borderRadius: 4,
@@ -88,10 +92,14 @@ export default function InvoicePrintPage() {
       </div>
 
       {/* DOCUMENT HEADER */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 28 }}>
-        <div>
+      <div
+        className="print-doc-header"
+        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, marginBottom: 28 }}
+      >
+        <div className="print-company-col" style={{ minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
             <div
+              className="print-logo-box"
               style={{
                 width: 200,
                 height: 54,
@@ -104,7 +112,7 @@ export default function InvoicePrintPage() {
               <img
                 src={settings?.logoUrl || '/logo.png'}
                 alt="LAYERS 3D"
-                style={{ height: 54, width: 'auto', maxWidth: 200, objectFit: 'contain' }}
+                style={{ height: 54, width: 'auto', maxWidth: '100%', objectFit: 'contain' }}
               />
             </div>
           </div>
@@ -120,8 +128,8 @@ export default function InvoicePrintPage() {
           </div>
         </div>
 
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: 20, fontWeight: 900, color: '#090a0c', letterSpacing: '0.04em' }}>
+        <div className="print-doc-meta" style={{ textAlign: 'right', maxWidth: 340 }}>
+          <div className="print-doc-title" style={{ fontSize: 20, fontWeight: 900, color: '#090a0c', letterSpacing: '0.04em', overflowWrap: 'break-word' }}>
             {invoiceTitle}
           </div>
           <div style={{ fontSize: 14, fontWeight: 800, color: '#e11d48', fontFamily: 'monospace', marginTop: 2 }}>
@@ -152,6 +160,7 @@ export default function InvoicePrintPage() {
 
       {/* BILL TO & SHIP TO */}
       <div
+        className="print-info-grid"
         style={{
           display: 'grid',
           gridTemplateColumns: '1fr 1fr',
@@ -193,16 +202,18 @@ export default function InvoicePrintPage() {
       </div>
 
       {/* INVOICE ITEMS TABLE */}
-      <table
-        style={{
-          width: '100%',
-          borderCollapse: 'collapse',
-          fontSize: 12.5,
-          marginBottom: 24,
-        }}
-      >
+      <div className="print-table-wrap">
+        <table
+          className="print-items-table"
+          style={{
+            width: '100%',
+            borderCollapse: 'collapse',
+            fontSize: 12.5,
+            marginBottom: 24,
+          }}
+        >
         <thead>
-          <tr style={{ backgroundColor: '#0f172a', color: '#ffffff' }}>
+          <tr className="print-table-head-row" style={{ backgroundColor: '#0f172a', color: '#ffffff' }}>
             <th style={{ padding: '10px 12px', textAlign: 'left' }}>#</th>
             <th style={{ padding: '10px 12px', textAlign: 'left' }}>Description of Goods / Services</th>
             <th style={{ padding: '10px 12px', textAlign: 'center' }}>HSN/SAC</th>
@@ -230,11 +241,13 @@ export default function InvoicePrintPage() {
           ))}
         </tbody>
       </table>
+      </div>
 
       {/* TOTALS & TAX BREAKDOWN (CGST/SGST/IGST OR NON-GST) */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 32 }}>
+      <div className="print-totals-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, marginBottom: 32 }}>
         {/* Bank & UPI Transfer Details */}
         <div
+          className="print-bank-box"
           style={{
             maxWidth: 340,
             padding: '12px 16px',
@@ -256,7 +269,7 @@ export default function InvoicePrintPage() {
         </div>
 
         {/* Totals Column */}
-        <div style={{ width: '320px', fontSize: 12.5, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div className="print-totals-box" style={{ width: '320px', fontSize: 12.5, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span style={{ color: '#64748b' }}>Subtotal:</span>
             <span style={{ fontFamily: 'monospace', fontWeight: 600 }}>₹{invoice.subtotal}</span>
@@ -333,6 +346,7 @@ export default function InvoicePrintPage() {
 
       {/* SIGNATURE & LEGAL DISCLAIMER */}
       <div
+        className="print-footer-grid"
         style={{
           borderTop: '1px solid #e2e8f0',
           paddingTop: 18,
@@ -355,21 +369,120 @@ export default function InvoicePrintPage() {
           )}
         </div>
 
-        <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'flex-end' }}>
+        <div className="print-signature-col" style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'flex-end' }}>
           <div style={{ width: 160, borderBottom: '1px solid #cbd5e1', marginBottom: 6 }} />
           <div style={{ fontWeight: 800, color: '#171617' }}>For {settings?.legalName || 'LAYERS 3D'}</div>
           <div style={{ fontSize: 10.5, color: '#64748b' }}>Authorized Signatory</div>
         </div>
       </div>
 
-      {/* Print Stylesheet */}
+      {/* Print & Mobile Screen Stylesheet */}
       <style jsx global>{`
+        @media screen and (max-width: 768px) {
+          .print-sheet {
+            padding: 18px 14px !important;
+            border-radius: 14px;
+            max-width: 100% !important;
+            width: 100% !important;
+            min-height: auto !important;
+            box-sizing: border-box;
+            overflow-x: hidden;
+          }
+          .print-toolbar {
+            margin-bottom: 18px !important;
+            padding-bottom: 12px !important;
+          }
+          .print-toolbar button {
+            width: 100%;
+          }
+          .print-doc-header {
+            flex-direction: column !important;
+            gap: 14px !important;
+            margin-bottom: 20px !important;
+            padding-bottom: 14px;
+            border-bottom: 1px solid #f1f5f9;
+          }
+          .print-logo-box {
+            width: auto !important;
+            max-width: 165px;
+            height: 42px !important;
+            margin-bottom: 4px !important;
+          }
+          .print-logo-box img {
+            height: 40px !important;
+          }
+          .print-doc-meta {
+            text-align: left !important;
+            max-width: 100% !important;
+            width: 100%;
+          }
+          .print-doc-title {
+            font-size: 17px !important;
+            line-height: 1.25;
+          }
+          .print-info-grid {
+            grid-template-columns: 1fr !important;
+            gap: 12px !important;
+            padding: 14px !important;
+            margin-bottom: 18px !important;
+          }
+          .print-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            margin-bottom: 18px;
+          }
+          .print-items-table {
+            min-width: 480px;
+            font-size: 11.5px !important;
+            margin-bottom: 0 !important;
+          }
+          .print-items-table th,
+          .print-items-table td {
+            padding: 8px 8px !important;
+          }
+          .print-totals-row {
+            flex-direction: column !important;
+            gap: 16px !important;
+            margin-bottom: 22px !important;
+            align-items: stretch !important;
+          }
+          .print-bank-box,
+          .print-totals-box {
+            width: 100% !important;
+            max-width: none !important;
+            box-sizing: border-box;
+          }
+          .print-footer-grid {
+            grid-template-columns: 1fr !important;
+            gap: 18px !important;
+          }
+          .print-signature-col {
+            text-align: left !important;
+            align-items: flex-start !important;
+          }
+        }
         @media print {
           body {
             background-color: #ffffff !important;
             color: #000000 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          .print-sheet {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          .print-table-head-row,
+          .print-table-head-row th {
+            background-color: #0f172a !important;
+            color: #ffffff !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
           .no-print,
+          .floating-ai-btn,
+          .floating-quickadd-wrap,
           aside,
           header {
             display: none !important;

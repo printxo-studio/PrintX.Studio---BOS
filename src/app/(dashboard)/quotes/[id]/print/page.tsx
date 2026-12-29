@@ -35,6 +35,7 @@ export default function QuotePrintPage() {
 
   return (
     <div
+      className="print-sheet"
       style={{
         maxWidth: 820,
         margin: '0 auto',
@@ -48,11 +49,13 @@ export default function QuotePrintPage() {
     >
       {/* Non-printable Print Toolbar */}
       <div
-        className="no-print"
+        className="no-print print-toolbar"
         style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 12,
           marginBottom: 30,
           paddingBottom: 16,
           borderBottom: '1px solid #e2e8f0',
@@ -67,7 +70,7 @@ export default function QuotePrintPage() {
           style={{
             backgroundColor: '#e11d48',
             color: '#fff',
-            display: 'flex',
+            display: 'inline-flex',
             alignItems: 'center',
             gap: 6,
             padding: '7px 16px',
@@ -82,10 +85,14 @@ export default function QuotePrintPage() {
       </div>
 
       {/* DOCUMENT HEADER */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 32 }}>
-        <div>
+      <div
+        className="print-doc-header"
+        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, marginBottom: 32 }}
+      >
+        <div className="print-company-col" style={{ minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
             <div
+              className="print-logo-box"
               style={{
                 width: 200,
                 height: 52,
@@ -98,7 +105,7 @@ export default function QuotePrintPage() {
               <img
                 src={settings?.logoUrl || '/logo.png'}
                 alt="LAYERS 3D"
-                style={{ height: 52, width: 'auto', maxWidth: 200, objectFit: 'contain' }}
+                style={{ height: 52, width: 'auto', maxWidth: '100%', objectFit: 'contain' }}
               />
             </div>
           </div>
@@ -114,8 +121,8 @@ export default function QuotePrintPage() {
           </div>
         </div>
 
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: 24, fontWeight: 900, color: '#e11d48', letterSpacing: '0.05em' }}>
+        <div className="print-doc-meta" style={{ textAlign: 'right', flexShrink: 0 }}>
+          <div className="print-doc-title" style={{ fontSize: 24, fontWeight: 900, color: '#e11d48', letterSpacing: '0.05em' }}>
             QUOTATION
           </div>
           <div style={{ fontSize: 14, fontWeight: 800, color: '#0f172a', fontFamily: 'monospace' }}>
@@ -131,6 +138,7 @@ export default function QuotePrintPage() {
 
       {/* BILL TO / CUSTOMER */}
       <div
+        className="print-info-grid"
         style={{
           display: 'grid',
           gridTemplateColumns: '1.2fr 1fr',
@@ -176,16 +184,18 @@ export default function QuotePrintPage() {
       </div>
 
       {/* LINE ITEMS TABLE */}
-      <table
-        style={{
-          width: '100%',
-          borderCollapse: 'collapse',
-          fontSize: 12.5,
-          marginBottom: 24,
-        }}
-      >
+      <div className="print-table-wrap">
+        <table
+          className="print-items-table"
+          style={{
+            width: '100%',
+            borderCollapse: 'collapse',
+            fontSize: 12.5,
+            marginBottom: 24,
+          }}
+        >
         <thead>
-          <tr style={{ backgroundColor: '#0f172a', color: '#ffffff' }}>
+          <tr className="print-table-head-row" style={{ backgroundColor: '#0f172a', color: '#ffffff' }}>
             <th style={{ padding: '10px 12px', textAlign: 'left' }}>#</th>
             <th style={{ padding: '10px 12px', textAlign: 'left' }}>Description</th>
             <th style={{ padding: '10px 12px', textAlign: 'left' }}>Material & Specs</th>
@@ -233,10 +243,11 @@ export default function QuotePrintPage() {
           ))}
         </tbody>
       </table>
+      </div>
 
       {/* TOTALS & TAX BREAKDOWN */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 32 }}>
-        <div style={{ width: '320px', fontSize: 12.5, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div className="print-totals-row" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 32 }}>
+        <div className="print-totals-box" style={{ width: '320px', fontSize: 12.5, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span style={{ color: '#64748b' }}>Subtotal:</span>
             <span style={{ fontFamily: 'monospace', fontWeight: 600 }}>₹{quote.subtotal}</span>
@@ -289,6 +300,7 @@ export default function QuotePrintPage() {
 
       {/* TERMS & SIGNATURE */}
       <div
+        className="print-footer-grid"
         style={{
           borderTop: '1px solid #e2e8f0',
           paddingTop: 18,
@@ -307,7 +319,7 @@ export default function QuotePrintPage() {
           <div>3. Final parts undergo 100% first-pass QC inspection prior to dispatch.</div>
         </div>
 
-        <div style={{ textAlign: 'right' }}>
+        <div className="print-signature-col" style={{ textAlign: 'right' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#171617' }}>{settings?.companyName || 'LAYERS 3D'}</div>
           <div style={{ marginTop: 32, borderTop: '1px solid #94a3b8', display: 'inline-block', width: 160 }}>
             Authorized Signatory
@@ -315,14 +327,105 @@ export default function QuotePrintPage() {
         </div>
       </div>
 
-      {/* Print Stylesheet */}
+      {/* Print & Mobile Screen Stylesheet */}
       <style jsx global>{`
+        @media screen and (max-width: 768px) {
+          .print-sheet {
+            padding: 18px 14px !important;
+            border-radius: 14px;
+            max-width: 100% !important;
+            width: 100% !important;
+            min-height: auto !important;
+            box-sizing: border-box;
+            overflow-x: hidden;
+          }
+          .print-toolbar {
+            margin-bottom: 18px !important;
+            padding-bottom: 12px !important;
+          }
+          .print-toolbar .btn {
+            width: 100%;
+            justify-content: center;
+          }
+          .print-doc-header {
+            flex-direction: column !important;
+            gap: 14px !important;
+            margin-bottom: 20px !important;
+            padding-bottom: 14px;
+            border-bottom: 1px solid #f1f5f9;
+          }
+          .print-logo-box {
+            width: auto !important;
+            max-width: 165px;
+            height: 42px !important;
+            margin-bottom: 4px !important;
+          }
+          .print-logo-box img {
+            height: 40px !important;
+          }
+          .print-doc-meta {
+            text-align: left !important;
+            width: 100%;
+          }
+          .print-doc-title {
+            font-size: 20px !important;
+          }
+          .print-info-grid {
+            grid-template-columns: 1fr !important;
+            gap: 12px !important;
+            padding: 14px !important;
+            margin-bottom: 18px !important;
+          }
+          .print-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            margin-bottom: 18px;
+          }
+          .print-items-table {
+            min-width: 480px;
+            font-size: 11.5px !important;
+            margin-bottom: 0 !important;
+          }
+          .print-items-table th,
+          .print-items-table td {
+            padding: 8px 8px !important;
+          }
+          .print-totals-row {
+            margin-bottom: 22px !important;
+          }
+          .print-totals-box {
+            width: 100% !important;
+          }
+          .print-footer-grid {
+            grid-template-columns: 1fr !important;
+            gap: 18px !important;
+          }
+          .print-signature-col {
+            text-align: left !important;
+          }
+        }
         @media print {
           body {
             background: #ffffff !important;
             color: #000000 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          .print-sheet {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          .print-table-head-row,
+          .print-table-head-row th {
+            background-color: #0f172a !important;
+            color: #ffffff !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
           .no-print,
+          .floating-ai-btn,
+          .floating-quickadd-wrap,
           aside,
           header {
             display: none !important;

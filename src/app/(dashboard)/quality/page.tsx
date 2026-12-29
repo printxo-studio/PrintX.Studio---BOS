@@ -542,26 +542,29 @@ export default function QualityTqmPage() {
         return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {/* QC Filter Bar */}
-          <div
-            className="card"
-            style={{
-              padding: '12px 16px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 12,
-            }}
-          >
-            <input
-              type="text"
-              className="form-control"
-              placeholder="Search QC code, specification, inspector, defect..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{ maxWidth: 300, height: 34, fontSize: 13 }}
-            />
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="filter-bar-card">
+            <div className="filter-bar-top">
+              <div className="filter-search-box">
+                <input
+                  type="text"
+                  placeholder="Search QC code, specification, inspector, defect..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  style={{
+                    backgroundColor: 'transparent',
+                    border: 'none',
+                    color: 'var(--text-primary)',
+                    fontSize: 13,
+                    outline: 'none',
+                    width: '100%',
+                  }}
+                />
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-tertiary)', whiteSpace: 'nowrap' }}>
+                Showing {filteredInspections.length} records
+              </div>
+            </div>
+            <div className="filter-selects-row">
               <GlideSelect
                 size="sm"
                 value={stageFilter}

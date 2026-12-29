@@ -264,13 +264,7 @@ export default function ShippingPage() {
       </div>
 
       {/* KPI Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: 16,
-        }}
-      >
+      <div className="kpi-grid">
         <KPICard
           label="Total Shipments"
           value={totalShipments}
@@ -298,34 +292,10 @@ export default function ShippingPage() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: 'var(--radius-md)',
-          padding: 16,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 14,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 260 }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              backgroundColor: 'var(--bg-canvas)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '6px 12px',
-              width: '100%',
-              maxWidth: 360,
-            }}
-          >
-            <Search size={16} color="var(--text-tertiary)" />
+      <div className="filter-bar-card">
+        <div className="filter-bar-top">
+          <div className="filter-search-box">
+            <Search size={16} color="var(--text-tertiary)" style={{ flexShrink: 0 }} />
             <input
               type="text"
               placeholder="Search by code, tracking #, courier, customer..."
@@ -342,44 +312,44 @@ export default function ShippingPage() {
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <Filter size={15} color="var(--text-tertiary)" />
-            <GlideSelect
-              size="sm"
-              value={statusFilter}
-              onChange={(val) => setStatusFilter(val)}
-              options={[
-                { value: 'ALL', label: 'All Statuses' },
-                { value: 'SHIPPED', label: 'Shipped' },
-                { value: 'IN_TRANSIT', label: 'In Transit' },
-                { value: 'DELIVERED', label: 'Delivered' },
-                { value: 'DELAYED', label: 'Delayed' },
-                { value: 'PENDING', label: 'Pending Packing' },
-              ]}
-              ariaLabel="Filter shipments by status"
-            />
-            <GlideSelect
-              size="sm"
-              value={courierFilter}
-              onChange={(val) => setCourierFilter(val)}
-              options={[
-                { value: 'ALL', label: 'All Couriers' },
-                ...COURIERS.map((c) => ({ value: c, label: c })),
-              ]}
-              ariaLabel="Filter shipments by courier"
-            />
-            <GlideSelect
-              size="sm"
-              value={dateRange}
-              onChange={(val) => setDateRange(val)}
-              options={DATE_RANGE_OPTIONS}
-              ariaLabel="Filter shipments by date"
-            />
+          <div style={{ fontSize: 12, color: 'var(--text-tertiary)', whiteSpace: 'nowrap' }}>
+            Showing {filteredShipments.length} shipments
           </div>
         </div>
 
-        <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
-          Showing {filteredShipments.length} shipments
+        <div className="filter-selects-row">
+          <Filter size={15} color="var(--text-tertiary)" />
+          <GlideSelect
+            size="sm"
+            value={statusFilter}
+            onChange={(val) => setStatusFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Statuses' },
+              { value: 'SHIPPED', label: 'Shipped' },
+              { value: 'IN_TRANSIT', label: 'In Transit' },
+              { value: 'DELIVERED', label: 'Delivered' },
+              { value: 'DELAYED', label: 'Delayed' },
+              { value: 'PENDING', label: 'Pending Packing' },
+            ]}
+            ariaLabel="Filter shipments by status"
+          />
+          <GlideSelect
+            size="sm"
+            value={courierFilter}
+            onChange={(val) => setCourierFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Couriers' },
+              ...COURIERS.map((c) => ({ value: c, label: c })),
+            ]}
+            ariaLabel="Filter shipments by courier"
+          />
+          <GlideSelect
+            size="sm"
+            value={dateRange}
+            onChange={(val) => setDateRange(val)}
+            options={DATE_RANGE_OPTIONS}
+            ariaLabel="Filter shipments by date"
+          />
         </div>
       </div>
 

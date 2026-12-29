@@ -274,13 +274,7 @@ export default function TasksPage() {
       </div>
 
       {/* KPI Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: 16,
-        }}
-      >
+      <div className="kpi-grid">
         <KPICard
           label="Total Action Items"
           value={totalTasks}
@@ -308,34 +302,10 @@ export default function TasksPage() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: 'var(--radius-md)',
-          padding: 16,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 14,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 260 }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              backgroundColor: 'var(--bg-canvas)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '6px 12px',
-              width: '100%',
-              maxWidth: 360,
-            }}
-          >
-            <Search size={16} color="var(--text-tertiary)" />
+      <div className="filter-bar-card">
+        <div className="filter-bar-top">
+          <div className="filter-search-box">
+            <Search size={16} color="var(--text-tertiary)" style={{ flexShrink: 0 }} />
             <input
               type="text"
               placeholder="Search tasks, machines, orders..."
@@ -352,43 +322,43 @@ export default function TasksPage() {
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <Filter size={15} color="var(--text-tertiary)" />
-            <GlideSelect
-              size="sm"
-              value={priorityFilter}
-              onChange={(val) => setPriorityFilter(val)}
-              options={[
-                { value: 'ALL', label: 'All Priorities' },
-                { value: 'URGENT', label: 'Urgent' },
-                { value: 'HIGH', label: 'High' },
-                { value: 'MEDIUM', label: 'Medium' },
-                { value: 'LOW', label: 'Low' },
-              ]}
-              ariaLabel="Filter tasks by priority"
-            />
-            <GlideSelect
-              size="sm"
-              value={printerFilter}
-              onChange={(val) => setPrinterFilter(val)}
-              options={[
-                { value: 'ALL', label: 'All Machines' },
-                ...printers.map((p) => ({ value: p.id, label: p.name })),
-              ]}
-              ariaLabel="Filter tasks by printer"
-            />
-            <GlideSelect
-              size="sm"
-              value={dateRange}
-              onChange={(val) => setDateRange(val)}
-              options={DATE_RANGE_OPTIONS}
-              ariaLabel="Filter tasks by date"
-            />
+          <div style={{ fontSize: 12, color: 'var(--text-tertiary)', whiteSpace: 'nowrap' }}>
+            Showing {filteredTasks.length} tasks
           </div>
         </div>
 
-        <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
-          Showing {filteredTasks.length} tasks
+        <div className="filter-selects-row">
+          <Filter size={15} color="var(--text-tertiary)" />
+          <GlideSelect
+            size="sm"
+            value={priorityFilter}
+            onChange={(val) => setPriorityFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Priorities' },
+              { value: 'URGENT', label: 'Urgent' },
+              { value: 'HIGH', label: 'High' },
+              { value: 'MEDIUM', label: 'Medium' },
+              { value: 'LOW', label: 'Low' },
+            ]}
+            ariaLabel="Filter tasks by priority"
+          />
+          <GlideSelect
+            size="sm"
+            value={printerFilter}
+            onChange={(val) => setPrinterFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Machines' },
+              ...printers.map((p) => ({ value: p.id, label: p.name })),
+            ]}
+            ariaLabel="Filter tasks by printer"
+          />
+          <GlideSelect
+            size="sm"
+            value={dateRange}
+            onChange={(val) => setDateRange(val)}
+            options={DATE_RANGE_OPTIONS}
+            ariaLabel="Filter tasks by date"
+          />
         </div>
       </div>
 

@@ -11,14 +11,16 @@ import styles from './ThemeSkySwitch.module.css';
 interface ThemeSkySwitchProps {
   theme: 'light' | 'dark';
   onToggle: (next: 'light' | 'dark') => void;
+  variant?: 'pill' | 'circle';
 }
 
-export function ThemeSkySwitch({ theme, onToggle }: ThemeSkySwitchProps) {
+export function ThemeSkySwitch({ theme, onToggle, variant = 'pill' }: ThemeSkySwitchProps) {
   const isLight = theme === 'light';
+  const isCircle = variant === 'circle';
 
   return (
     <label
-      className={styles.switch}
+      className={`${styles.switch} ${isCircle ? styles.circle : ''}`}
       title={isLight ? 'Switch to Dark Theme' : 'Switch to Light Theme'}
       aria-label="Toggle Light and Dark Theme"
     >

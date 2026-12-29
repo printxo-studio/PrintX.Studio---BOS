@@ -348,7 +348,7 @@ export default function FilamentPage() {
           )}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 12 }}>
+        <div className="mobile-2col-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 12 }}>
           {materialsList.map((mat) => {
             const matSpools = spools.filter((s) => s.material === mat && s.status !== 'EMPTY');
             const matWeightG = matSpools.reduce((sum, s) => sum + s.currentWeightG, 0);
@@ -405,34 +405,10 @@ export default function FilamentPage() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: 'var(--radius-md)',
-          padding: 16,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 14,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 260 }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              backgroundColor: 'var(--bg-canvas)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '6px 12px',
-              width: '100%',
-              maxWidth: 360,
-            }}
-          >
-            <Search size={16} color="var(--text-tertiary)" />
+      <div className="filter-bar-card">
+        <div className="filter-bar-top">
+          <div className="filter-search-box">
+            <Search size={16} color="var(--text-tertiary)" style={{ flexShrink: 0 }} />
             <input
               type="text"
               placeholder="Search by code, brand, color, location..."
@@ -449,55 +425,55 @@ export default function FilamentPage() {
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <Filter size={15} color="var(--text-tertiary)" />
-            <GlideSelect
-              size="sm"
-              value={materialFilter}
-              onChange={(val) => setMaterialFilter(val)}
-              options={[
-                { value: 'ALL', label: 'All Materials' },
-                ...materialsList.map((m) => ({ value: m, label: m })),
-              ]}
-              ariaLabel="Filter by material"
-            />
-
-            <GlideSelect
-              size="sm"
-              value={statusFilter}
-              onChange={(val) => setStatusFilter(val)}
-              options={[
-                { value: 'ALL', label: 'All Statuses' },
-                ...FILAMENT_STATUSES.map((s) => ({ value: s.value, label: s.label })),
-              ]}
-              ariaLabel="Filter by spool status"
-            />
-
-            <GlideSelect
-              size="sm"
-              value={dryingFilter}
-              onChange={(val) => setDryingFilter(val)}
-              options={[
-                { value: 'ALL', label: 'All Moisture' },
-                { value: 'DRIED', label: 'Dried' },
-                { value: 'IN_DRYER', label: 'In Dryer' },
-                { value: 'NEEDS_DRYING', label: 'Needs Drying' },
-              ]}
-              ariaLabel="Filter by drying status"
-            />
-
-            <GlideSelect
-              size="sm"
-              value={dateRange}
-              onChange={(val) => setDateRange(val)}
-              options={DATE_RANGE_OPTIONS}
-              ariaLabel="Filter spools by date"
-            />
+          <div style={{ fontSize: 12, color: 'var(--text-tertiary)', whiteSpace: 'nowrap' }}>
+            Showing {filteredSpools.length} of {spools.length} spools
           </div>
         </div>
 
-        <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
-          Showing {filteredSpools.length} of {spools.length} spools
+        <div className="filter-selects-row">
+          <Filter size={15} color="var(--text-tertiary)" />
+          <GlideSelect
+            size="sm"
+            value={materialFilter}
+            onChange={(val) => setMaterialFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Materials' },
+              ...materialsList.map((m) => ({ value: m, label: m })),
+            ]}
+            ariaLabel="Filter by material"
+          />
+
+          <GlideSelect
+            size="sm"
+            value={statusFilter}
+            onChange={(val) => setStatusFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Statuses' },
+              ...FILAMENT_STATUSES.map((s) => ({ value: s.value, label: s.label })),
+            ]}
+            ariaLabel="Filter by spool status"
+          />
+
+          <GlideSelect
+            size="sm"
+            value={dryingFilter}
+            onChange={(val) => setDryingFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Moisture' },
+              { value: 'DRIED', label: 'Dried' },
+              { value: 'IN_DRYER', label: 'In Dryer' },
+              { value: 'NEEDS_DRYING', label: 'Needs Drying' },
+            ]}
+            ariaLabel="Filter by drying status"
+          />
+
+          <GlideSelect
+            size="sm"
+            value={dateRange}
+            onChange={(val) => setDateRange(val)}
+            options={DATE_RANGE_OPTIONS}
+            ariaLabel="Filter spools by date"
+          />
         </div>
       </div>
 

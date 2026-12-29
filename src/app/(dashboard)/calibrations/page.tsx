@@ -305,13 +305,7 @@ export default function CalibrationsPage() {
       </div>
 
       {/* KPI Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: 16,
-        }}
-      >
+      <div className="kpi-grid" style={{ marginBottom: 0 }}>
         <KPICard
           label="Total Calibrations"
           value={totalCals}
@@ -358,111 +352,78 @@ export default function CalibrationsPage() {
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: 'var(--radius-md)',
-          padding: 16,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 14,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 260 }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              backgroundColor: 'var(--bg-canvas)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '6px 12px',
-              width: '100%',
-              maxWidth: 360,
-            }}
-          >
-            <Search size={16} color="var(--text-tertiary)" />
+      {/* Filter and Search Bar (Quality/TQM Unified Layout) */}
+      <div className="filter-bar-card">
+        <div className="filter-bar-top">
+          <div className="filter-search-box">
+            <Search size={15} color="var(--text-tertiary)" style={{ flexShrink: 0 }} />
             <input
               type="text"
               placeholder="Search code, parameter, machine, material..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              style={{
-                backgroundColor: 'transparent',
-                border: 'none',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-                outline: 'none',
-                width: '100%',
-              }}
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <Filter size={15} color="var(--text-tertiary)" />
-            <GlideSelect
-              size="sm"
-              menuWidth={240}
-              value={typeFilter}
-              onChange={(val) => setTypeFilter(val)}
-              options={CALIBRATION_TYPES.map((t) => ({ value: t.id, label: t.name }))}
-              ariaLabel="Calibration type filter"
-            />
-
-            <GlideSelect
-              size="sm"
-              value={statusFilter}
-              onChange={(val) => setStatusFilter(val)}
-              options={[
-                { value: 'ALL', label: 'All Approvals' },
-                { value: 'APPROVED', label: 'Approved' },
-                { value: 'TESTING', label: 'Testing' },
-                { value: 'DRAFT', label: 'Draft' },
-                { value: 'RETIRED', label: 'Retired' },
-              ]}
-              ariaLabel="Approval status filter"
-            />
-
-            <GlideSelect
-              size="sm"
-              value={printerFilter}
-              onChange={(val) => setPrinterFilter(val)}
-              options={[
-                { value: 'ALL', label: 'All Printers' },
-                ...printers.map((p) => ({ value: p.id, label: p.name })),
-              ]}
-              ariaLabel="Printer filter"
-            />
-
-            <GlideSelect
-              size="sm"
-              value={resultFilter}
-              onChange={(val) => setResultFilter(val)}
-              options={[
-                { value: 'ALL', label: 'All Results' },
-                { value: 'PASSED', label: 'Passed' },
-                { value: 'FAILED', label: 'Failed' },
-              ]}
-              ariaLabel="Result filter"
-            />
-
-            <GlideSelect
-              size="sm"
-              value={dateRange}
-              onChange={(val) => setDateRange(val)}
-              options={DATE_RANGE_OPTIONS}
-              ariaLabel="Date filter"
-            />
+          <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
+            Showing {filteredCalibrations.length} records
           </div>
         </div>
 
-        <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
-          Showing {filteredCalibrations.length} records
+        <div className="filter-selects-row">
+          <GlideSelect
+            size="sm"
+            menuWidth={240}
+            value={typeFilter}
+            onChange={(val) => setTypeFilter(val)}
+            options={CALIBRATION_TYPES.map((t) => ({ value: t.id, label: t.name }))}
+            ariaLabel="Calibration type filter"
+          />
+
+          <GlideSelect
+            size="sm"
+            value={statusFilter}
+            onChange={(val) => setStatusFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Approvals' },
+              { value: 'APPROVED', label: 'Approved' },
+              { value: 'TESTING', label: 'Testing' },
+              { value: 'DRAFT', label: 'Draft' },
+              { value: 'RETIRED', label: 'Retired' },
+            ]}
+            ariaLabel="Approval status filter"
+          />
+
+          <GlideSelect
+            size="sm"
+            value={printerFilter}
+            onChange={(val) => setPrinterFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Printers' },
+              ...printers.map((p) => ({ value: p.id, label: p.name })),
+            ]}
+            ariaLabel="Printer filter"
+          />
+
+          <GlideSelect
+            size="sm"
+            value={resultFilter}
+            onChange={(val) => setResultFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Results' },
+              { value: 'PASSED', label: 'Passed' },
+              { value: 'FAILED', label: 'Failed' },
+            ]}
+            ariaLabel="Result filter"
+          />
+
+          <GlideSelect
+            size="sm"
+            value={dateRange}
+            onChange={(val) => setDateRange(val)}
+            options={DATE_RANGE_OPTIONS}
+            ariaLabel="Date filter"
+          />
         </div>
       </div>
 

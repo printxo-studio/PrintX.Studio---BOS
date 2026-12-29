@@ -240,7 +240,7 @@ export default function ProductionBoardPage() {
             </span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: 10 }}>
+          <div className="mobile-2col-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: 10 }}>
             {[
               { id: 'PRINTING', label: 'Printing Now', count: printingJobs.length, color: 'var(--status-purple)' },
               { id: 'QUEUED', label: 'Queued', count: queuedJobs.length, color: 'var(--status-info)' },

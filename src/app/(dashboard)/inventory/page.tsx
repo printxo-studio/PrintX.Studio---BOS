@@ -443,13 +443,7 @@ export default function InventoryPage() {
       </div>
 
       {/* KPI Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: 16,
-        }}
-      >
+      <div className="kpi-grid" style={{ marginBottom: 0 }}>
         <KPICard
           label="Catalogued SKUs"
           value={summary.totalItems}
@@ -515,96 +509,63 @@ export default function InventoryPage() {
         </div>
       )}
 
-      {/* Filter and Search Bar */}
-      <div
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: 'var(--radius-md)',
-          padding: 16,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 14,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 260 }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              backgroundColor: 'var(--bg-canvas)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '6px 12px',
-              width: '100%',
-              maxWidth: 360,
-            }}
-          >
-            <Search size={16} color="var(--text-tertiary)" />
+      {/* Filter and Search Bar (Quality/TQM Unified Layout) */}
+      <div className="filter-bar-card">
+        <div className="filter-bar-top">
+          <div className="filter-search-box">
+            <Search size={15} color="var(--text-tertiary)" style={{ flexShrink: 0 }} />
             <input
               type="text"
               placeholder="Search by SKU, item name, location, supplier..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              style={{
-                backgroundColor: 'transparent',
-                border: 'none',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-                outline: 'none',
-                width: '100%',
-              }}
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <Filter size={15} color="var(--text-tertiary)" />
-            <GlideSelect
-              size="sm"
-              menuWidth={220}
-              value={categoryFilter}
-              onChange={(val) => setCategoryFilter(val)}
-              options={CATEGORIES.map((c) => ({ value: c.id, label: c.name }))}
-              ariaLabel="Filter inventory by category"
-            />
-            <GlideSelect
-              size="sm"
-              value={statusFilter}
-              onChange={(val) => setStatusFilter(val)}
-              options={[
-                { value: 'ALL', label: 'All Statuses' },
-                { value: 'IN_STOCK', label: 'In Stock' },
-                { value: 'LOW_STOCK', label: 'Low Stock' },
-                { value: 'CRITICAL', label: 'Critical' },
-                { value: 'OUT_OF_STOCK', label: 'Out of Stock' },
-              ]}
-              ariaLabel="Filter inventory by stock status"
-            />
-            <GlideSelect
-              size="sm"
-              value={supplierFilter}
-              onChange={(val) => setSupplierFilter(val)}
-              options={[
-                { value: 'ALL', label: 'All Suppliers' },
-                ...suppliers.map((s) => ({ value: s.id, label: s.name })),
-              ]}
-              ariaLabel="Filter inventory by supplier"
-            />
-            <GlideSelect
-              size="sm"
-              value={dateRange}
-              onChange={(val) => setDateRange(val)}
-              options={DATE_RANGE_OPTIONS}
-              ariaLabel="Filter inventory by date"
-            />
+          <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
+            Showing {filteredItems.length} items
           </div>
         </div>
 
-        <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
-          Showing {filteredItems.length} items
+        <div className="filter-selects-row">
+          <GlideSelect
+            size="sm"
+            menuWidth={220}
+            value={categoryFilter}
+            onChange={(val) => setCategoryFilter(val)}
+            options={CATEGORIES.map((c) => ({ value: c.id, label: c.name }))}
+            ariaLabel="Filter inventory by category"
+          />
+          <GlideSelect
+            size="sm"
+            value={statusFilter}
+            onChange={(val) => setStatusFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Statuses' },
+              { value: 'IN_STOCK', label: 'In Stock' },
+              { value: 'LOW_STOCK', label: 'Low Stock' },
+              { value: 'CRITICAL', label: 'Critical' },
+              { value: 'OUT_OF_STOCK', label: 'Out of Stock' },
+            ]}
+            ariaLabel="Filter inventory by stock status"
+          />
+          <GlideSelect
+            size="sm"
+            value={supplierFilter}
+            onChange={(val) => setSupplierFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All Suppliers' },
+              ...suppliers.map((s) => ({ value: s.id, label: s.name })),
+            ]}
+            ariaLabel="Filter inventory by supplier"
+          />
+          <GlideSelect
+            size="sm"
+            value={dateRange}
+            onChange={(val) => setDateRange(val)}
+            options={DATE_RANGE_OPTIONS}
+            ariaLabel="Filter inventory by date"
+          />
         </div>
       </div>
 

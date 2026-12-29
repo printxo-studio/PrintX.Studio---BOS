@@ -448,13 +448,7 @@ export default function ListingsManagementPage() {
       </div>
 
       {/* KPI Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: 12,
-        }}
-      >
+      <div className="kpi-grid" style={{ gap: 12, marginBottom: 0 }}>
         <KPICard
           label="Total Listings"
           value={totalCount}
@@ -491,54 +485,61 @@ export default function ListingsManagementPage() {
       </div>
 
       {/* Filter & Search Bar */}
-      <div
-        className="card"
-        style={{
-          padding: '14px 18px',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, flex: 1, minWidth: 260 }}>
-          <div style={{ position: 'relative', width: '100%', maxWidth: 360 }}>
-            <Search
-              size={14}
-              style={{
-                position: 'absolute',
-                left: 12,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: 'var(--text-muted)',
-                pointerEvents: 'none',
-              }}
-            />
+      <div className="filter-bar-card">
+        <div className="filter-bar-top">
+          <div className="filter-search-box">
+            <Search size={15} color="var(--text-muted)" style={{ flexShrink: 0 }} />
             <input
               type="text"
               placeholder="Search listings by name, SKU, material, category..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               style={{
-                paddingLeft: 34,
-                paddingRight: 12,
-                paddingTop: 7,
-                paddingBottom: 7,
-                width: '100%',
-                fontSize: 13,
-                background: 'var(--bg-surface-elevated)',
-                border: '1px solid var(--border-default)',
-                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'transparent',
+                border: 'none',
                 color: 'var(--text-primary)',
+                fontSize: 13,
                 outline: 'none',
-                height: 34,
+                width: '100%',
               }}
             />
           </div>
 
+          {/* View Toggle */}
+          <div className="pill-group">
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              className={`pill-btn ${viewMode === 'grid' ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+              title="Grid View"
+            >
+              <LayoutGrid size={13} /> Grid
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('folder')}
+              className={`pill-btn ${viewMode === 'folder' ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+              title="Folder View"
+            >
+              <FolderOpen size={13} /> Folders
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`pill-btn ${viewMode === 'table' ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+              title="Table View"
+            >
+              <TableIcon size={13} /> Table
+            </button>
+          </div>
+        </div>
+
+        <div className="filter-selects-row">
           {/* Status Tabs */}
-          <div style={{ display: 'flex', gap: 4 }}>
+          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
             {(['ALL', 'LIVE', 'DRAFT', 'LOW_STOCK'] as const).map((st) => (
               <button
                 key={st}
@@ -592,37 +593,6 @@ export default function ListingsManagementPage() {
             ariaLabel="Filter listings by date"
           />
         </div>
-
-        {/* View Toggle */}
-        <div className="pill-group">
-          <button
-            type="button"
-            onClick={() => setViewMode('grid')}
-            className={`pill-btn ${viewMode === 'grid' ? 'active' : ''}`}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-            title="Grid View"
-          >
-            <LayoutGrid size={13} /> Grid
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('folder')}
-            className={`pill-btn ${viewMode === 'folder' ? 'active' : ''}`}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-            title="Folder View"
-          >
-            <FolderOpen size={13} /> Folders
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('table')}
-            className={`pill-btn ${viewMode === 'table' ? 'active' : ''}`}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-            title="Table View"
-          >
-            <TableIcon size={13} /> Table
-          </button>
-        </div>
       </div>
 
       {/* Main Content Area */}
@@ -661,6 +631,7 @@ export default function ListingsManagementPage() {
       ) : viewMode === 'grid' ? (
         /* GRID VIEW */
         <div
+          className="mobile-2col-grid"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',

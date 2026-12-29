@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   X,
@@ -20,15 +20,31 @@ import {
   CheckSquare,
 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
+import PinCluster, { ClusterPin } from '@/components/ui/PinCluster';
 
 interface QuickAddModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialType?: string | null;
 }
 
-export function QuickAddModal({ isOpen, onClose }: QuickAddModalProps) {
+export function QuickAddModal({ isOpen, onClose, initialType = null }: QuickAddModalProps) {
   const router = useRouter();
-  const [selectedType, setSelectedType] = useState<string | null>(null);
+  const [selectedType, setSelectedType] = useState<string | null>(initialType);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedType(initialType || null);
+    }
+  }, [isOpen, initialType]);
+
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth <= 768);
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, []);
 
   // Form states for quick entity adds
   const [loading, setLoading] = useState(false);
@@ -113,6 +129,28 @@ export function QuickAddModal({ isOpen, onClose }: QuickAddModalProps) {
     }
   };
 
+  const triggerQuickAction = (typeId: string) => {
+    const found = QUICK_TYPES.find((t) => t.id === typeId);
+    if (!found) return;
+    if (found.directLink) {
+      onClose();
+      router.push(found.directLink);
+    } else {
+      setSelectedType(found.id);
+    }
+  };
+
+  const clusterPins: ClusterPin[] = QUICK_TYPES.map((t) => {
+    const Icon = t.icon;
+    return {
+      id: t.id,
+      title: t.title,
+      detail: t.desc,
+      color: t.color,
+      icon: <Icon size={17} strokeWidth={2.2} />,
+    };
+  });
+
   return (
     <Modal
       isOpen={isOpen}
@@ -129,23 +167,33 @@ export function QuickAddModal({ isOpen, onClose }: QuickAddModalProps) {
           ? 'Quick Add: Business Expense'
           : 'Quick Add / Action'
       }
-      maxWidth={selectedType ? '520px' : '680px'}
+      maxWidth={selectedType ? '520px' : isMobile ? '390px' : '680px'}
     >
       {!selectedType ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
+        isMobile ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+            <PinCluster
+              pins={clusterPins}
+              defaultOpen={true}
+              defaultValue={QUICK_TYPES[0].id}
+              radius={78}
+              pinSize={40}
+              moreLabel="More"
+              ariaLabel="Mobile Quick Add Actions"
+              onConfirmAction={triggerQuickAction}
+            />
+            <div style={{ fontSize: 11.5, color: 'var(--text-muted)', textAlign: 'center' }}>
+              Tap a radial pin to preview &bull; Tap again or tap the bottom card to open
+            </div>
+          </div>
+        ) : (
+        <div className="mobile-2col-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
           {QUICK_TYPES.map((type) => {
             const Icon = type.icon;
             return (
               <div
                 key={type.id}
-                onClick={() => {
-                  if (type.directLink) {
-                    onClose();
-                    router.push(type.directLink);
-                  } else {
-                    setSelectedType(type.id);
-                  }
-                }}
+                onClick={() => triggerQuickAction(type.id)}
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   border: '1px solid var(--border-subtle)',
@@ -175,6 +223,7 @@ export function QuickAddModal({ isOpen, onClose }: QuickAddModalProps) {
             );
           })}
         </div>
+        )
       ) : selectedType === 'lead' ? (
         <form onSubmit={handleCreateLead}>
           <div className="form-group">

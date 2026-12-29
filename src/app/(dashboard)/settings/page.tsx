@@ -343,6 +343,7 @@ export default function SettingsPage() {
 
             {/* Impact Highlights */}
             <div
+              className="mobile-2col-grid"
               style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',

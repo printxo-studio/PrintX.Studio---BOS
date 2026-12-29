@@ -168,14 +168,7 @@ export default function CommandCenterPage() {
       </div>
 
       {/* Telemetry Dashboard Ribbon */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: 14,
-          marginBottom: 24,
-        }}
-      >
+      <div className="kpi-grid" style={{ gap: 14 }}>
         <div
           className="card"
           style={{

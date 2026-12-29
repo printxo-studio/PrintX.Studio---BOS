@@ -1,26 +1,43 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { usePathname } from 'next/navigation';
+import { createPortal } from 'react-dom';
+import { usePathname, useRouter } from 'next/navigation';
+import { Sparkles } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { CommandPalette } from '@/components/ui/CommandPalette';
 import { QuickAddModal } from '@/components/ui/QuickAddModal';
 import { AiAssistantDrawer } from '@/components/ui/AiAssistantDrawer';
+import { RadialQuickAdd } from '@/components/ui/RadialQuickAdd';
 
 interface AppShellProps {
   children: React.ReactNode;
 }
 
+const RADIAL_DIRECT_ROUTES: Record<string, string> = {
+  quote: '/quotes/new',
+  order: '/orders/new',
+  printjob: '/production/new-job',
+  spool: '/filament',
+  qc: '/quality',
+  rnd: '/rnd',
+  task: '/tasks',
+};
+
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [quickAddInitialType, setQuickAddInitialType] = useState<string | null>(null);
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarPinned, setSidebarPinned] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     try {
       const savedPin = localStorage.getItem('layers3d_sidebar_pinned');
       if (savedPin === 'true') setSidebarPinned(true);
@@ -67,7 +84,6 @@ export function AppShell({ children }: AppShellProps) {
         <Topbar
           onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
           onOpenQuickAdd={() => setIsQuickAddOpen(true)}
-          onOpenAiInsights={() => setIsAiOpen(true)}
           onToggleMobileMenu={() => setMobileMenuOpen((prev) => !prev)}
         />
 
@@ -85,8 +101,40 @@ export function AppShell({ children }: AppShellProps) {
       {/* Global Quick Add Action Modal */}
       <QuickAddModal
         isOpen={isQuickAddOpen}
-        onClose={() => setIsQuickAddOpen(false)}
+        initialType={quickAddInitialType}
+        onClose={() => {
+          setIsQuickAddOpen(false);
+          setQuickAddInitialType(null);
+        }}
       />
+
+      {/* Portal Floating Controls to document.body so fixed coordinates never shift across pages */}
+      {mounted &&
+        createPortal(
+          <>
+            <RadialQuickAdd
+              onSelectAction={(actionId) => {
+                const direct = RADIAL_DIRECT_ROUTES[actionId];
+                if (direct) {
+                  router.push(direct);
+                } else {
+                  setQuickAddInitialType(actionId);
+                  setIsQuickAddOpen(true);
+                }
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => setIsAiOpen(true)}
+              className="floating-ai-btn no-print"
+              title="LAYERS AI Advisor & Recommendations"
+              aria-label="Open LAYERS AI Advisor"
+            >
+              <Sparkles size={21} />
+            </button>
+          </>,
+          document.body
+        )}
 
       {/* LAYERS AI Insights Drawer */}
       <AiAssistantDrawer

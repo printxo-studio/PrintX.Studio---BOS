@@ -346,7 +346,7 @@ export default function CustomersPage() {
             <span className="badge badge-neutral">{customers.length} Total</span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+          <div className="mobile-2col-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
             {customers.slice(0, 3).map((c) => (
               <Link
                 key={c.id}

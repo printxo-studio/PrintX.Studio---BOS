@@ -321,6 +321,7 @@ export default function OrdersListPage() {
         </div>
 
         <div
+          className="mobile-2col-grid"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',

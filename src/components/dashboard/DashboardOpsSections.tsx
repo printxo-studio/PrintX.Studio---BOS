@@ -134,6 +134,7 @@ export function DashboardOpsSections({
             </div>
           ) : printersView === 'matrix' ? (
             <div
+              className="mobile-2col-grid"
               style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))',
@@ -204,7 +205,8 @@ export function DashboardOpsSections({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: 12,
+                    flexWrap: 'wrap',
+                    gap: 10,
                     padding: '12px 16px',
                     backgroundColor: 'var(--bg-surface-elevated)',
                     borderRadius: 'var(--radius-sm)',
@@ -252,6 +254,7 @@ export function DashboardOpsSections({
             </div>
           ) : ordersView === 'matrix' ? (
             <div
+              className="mobile-2col-grid"
               style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fill, minmax(195px, 1fr))',
@@ -314,7 +317,8 @@ export function DashboardOpsSections({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: 12,
+                    flexWrap: 'wrap',
+                    gap: 10,
                     padding: '12px 16px',
                     backgroundColor: 'var(--bg-surface-elevated)',
                     borderRadius: 'var(--radius-sm)',
@@ -370,6 +374,7 @@ export function DashboardOpsSections({
             </div>
           ) : (
             <div
+              className={jobsView === 'matrix' ? 'mobile-2col-grid' : undefined}
               style={
                 jobsView === 'matrix'
                   ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 10 }
@@ -457,7 +462,7 @@ export function DashboardOpsSections({
         </div>
 
         {/* Operational Tasks & Active Alerts */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
           {/* Operational Tasks */}
           <div className="card">
             <div className="card-header" style={{ flexWrap: 'wrap' }}>
@@ -479,6 +484,7 @@ export function DashboardOpsSections({
               </div>
             ) : (
               <div
+                className={tasksView === 'matrix' ? 'mobile-2col-grid' : undefined}
                 style={
                   tasksView === 'matrix'
                     ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(185px, 1fr))', gap: 10 }

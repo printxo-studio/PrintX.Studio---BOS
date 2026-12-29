@@ -9,7 +9,8 @@ import {
   Command,
   X,
   Menu,
-  Sparkles,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { useTheme } from './ThemeProvider';
 import SourceStack from '@/components/ui/SourceStack';
@@ -20,11 +21,10 @@ import { mapNotificationsToCitations } from '@/components/dashboard/AlertsStack'
 interface TopbarProps {
   onOpenCommandPalette: () => void;
   onOpenQuickAdd: () => void;
-  onOpenAiInsights?: () => void;
   onToggleMobileMenu?: () => void;
 }
 
-export function Topbar({ onOpenCommandPalette, onOpenQuickAdd, onOpenAiInsights, onToggleMobileMenu }: TopbarProps) {
+export function Topbar({ onOpenCommandPalette, onOpenQuickAdd, onToggleMobileMenu }: TopbarProps) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [searchQuery, setSearchQuery] = useState('');
@@ -111,13 +111,13 @@ export function Topbar({ onOpenCommandPalette, onOpenQuickAdd, onOpenAiInsights,
 
   return (
     <header className="floating-topbar">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
         {/* Mobile Sidebar Toggle */}
         {onToggleMobileMenu && (
           <button
             onClick={onToggleMobileMenu}
             className="btn btn-secondary btn-sm mobile-menu-btn"
-            style={{ padding: '7px 10px' }}
+            style={{ padding: '7px 9px', flexShrink: 0 }}
             title="Open Navigation Menu"
             aria-label="Open Navigation Menu"
           >
@@ -126,7 +126,7 @@ export function Topbar({ onOpenCommandPalette, onOpenQuickAdd, onOpenAiInsights,
         )}
 
         {/* Global Search Pill */}
-        <div ref={searchRef} style={{ position: 'relative', width: '400px', maxWidth: '100%' }}>
+        <div ref={searchRef} className="topbar-search-wrap">
           <div
             style={{
               display: 'flex',
@@ -134,14 +134,14 @@ export function Topbar({ onOpenCommandPalette, onOpenQuickAdd, onOpenAiInsights,
               backgroundColor: 'var(--bg-surface-elevated)',
               border: '1px solid var(--border-subtle)',
               borderRadius: 'var(--radius-full)',
-              padding: '7px 14px',
-              gap: 8,
+              padding: '7px 12px',
+              gap: 6,
             }}
           >
-            <Search size={15} color="var(--text-tertiary)" />
+            <Search size={14} color="var(--text-tertiary)" style={{ flexShrink: 0 }} />
             <input
               type="text"
-              placeholder="Search orders, quotes, customers, SKUs, spools..."
+              placeholder="Search orders, quotes, SKUs..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onFocus={() => {
@@ -244,37 +244,25 @@ export function Topbar({ onOpenCommandPalette, onOpenQuickAdd, onOpenAiInsights,
       </div>
 
       {/* Right Controls */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-        {/* Animated Sky/Moon Theme Switch */}
-        <ThemeSkySwitch theme={theme} onToggle={(next) => setTheme(next)} />
+      <div className="topbar-right-controls">
+        {/* Desktop: Animated Sky/Moon Theme Switch */}
+        <div className="theme-desktop-only">
+          <ThemeSkySwitch theme={theme} onToggle={(next) => setTheme(next)} />
+        </div>
 
-        {/* LAYERS AI Insights Trigger */}
-        {onOpenAiInsights && (
-          <button
-            type="button"
-            onClick={onOpenAiInsights}
-            className="btn btn-secondary btn-sm"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              borderColor: 'var(--accent-red-border)',
-              color: 'var(--accent-red)',
-            }}
-            title="LAYERS AI Shop-Floor Recommendations (Free Tier)"
-          >
-            <Sparkles size={14} /> <span className="hide-on-mobile">AI Insights</span>
-          </button>
-        )}
+        {/* Mobile Only: Circular Sky/Moon Animated Theme Button */}
+        <div className="theme-mobile-only">
+          <ThemeSkySwitch theme={theme} onToggle={(next) => setTheme(next)} variant="circle" />
+        </div>
 
-        {/* Quick Add Button */}
+        {/* Desktop Quick Add Button (mobile uses bottom-center radial Quick Add) */}
         <button
           onClick={onOpenQuickAdd}
-          className="btn btn-primary btn-sm"
-          style={{ display: 'flex', alignItems: 'center', gap: 5 }}
+          className="btn btn-primary btn-sm hide-on-mobile"
+          style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '7px 11px' }}
           title="Quick Add Record"
         >
-          <Plus size={15} /> <span className="hide-on-mobile">Quick Add</span>
+          <Plus size={15} /> <span>Quick Add</span>
         </button>
 
         {/* Notifications */}
@@ -282,7 +270,7 @@ export function Topbar({ onOpenCommandPalette, onOpenQuickAdd, onOpenAiInsights,
           <button
             onClick={() => setShowNotifications(!showNotifications)}
             className="btn btn-secondary btn-sm"
-            style={{ position: 'relative', padding: '7px 10px' }}
+            style={{ position: 'relative', padding: '7px 9px' }}
             title="Notifications & Alerts"
           >
             <Bell size={15} color={unreadCount > 0 ? 'var(--accent-red)' : 'var(--text-secondary)'} />
@@ -311,23 +299,9 @@ export function Topbar({ onOpenCommandPalette, onOpenQuickAdd, onOpenAiInsights,
             )}
           </button>
 
-          {/* Notifications Dropdown powered by SourceStack */}
+          {/* Notifications Dropdown powered by SourceStack (fixed centered on mobile) */}
           {showNotifications && (
-            <div
-              style={{
-                position: 'absolute',
-                top: 'calc(100% + 10px)',
-                right: 0,
-                width: 372,
-                maxWidth: '92vw',
-                backgroundColor: 'var(--bg-card)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-md)',
-                boxShadow: 'var(--shadow-float)',
-                zIndex: 100,
-                padding: 12,
-              }}
-            >
+            <div className="notif-popover">
               <div
                 style={{
                   display: 'flex',

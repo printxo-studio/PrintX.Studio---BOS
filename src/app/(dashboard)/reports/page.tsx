@@ -319,14 +319,7 @@ export default function ReportsPage() {
           </div>
 
           {/* KPI Summary Matrix */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-              gap: 16,
-              marginBottom: '32px',
-            }}
-          >
+          <div className="kpi-grid" style={{ marginBottom: '32px' }}>
             <div style={{ padding: '14px', backgroundColor: 'var(--bg-canvas)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Gross Invoiced Revenue</div>
               <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--accent-red)', marginTop: 4 }}>

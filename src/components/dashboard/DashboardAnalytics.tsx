@@ -143,7 +143,7 @@ export function DashboardAnalytics({
   const prevMonth = visibleMonthlyData[visibleMonthlyData.length - 2];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 22, marginBottom: 24 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 22, marginBottom: 24, minWidth: 0, maxWidth: '100%' }}>
       {/* ===================================================================== */}
       {/* TOP HERO ROW: CASCADE-STYLE OPERATIONS SANKEY + FLOATING FILTERS CARD */}
       {/* ===================================================================== */}
