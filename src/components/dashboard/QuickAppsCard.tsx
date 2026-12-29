@@ -6,7 +6,6 @@ import {
   Pencil,
   ExternalLink,
   Globe,
-  Link2,
   Trash2,
   Check,
   LayoutGrid,
@@ -22,60 +21,171 @@ import {
 } from '@/lib/dashboard-apps';
 import { apiFetch, emitSettingsUpdated, SETTINGS_UPDATED_EVENT } from '@/lib/live';
 
-function AppBrandIcon({ preset, size = 20 }: { preset: AppPresetId; size?: number }) {
+function getDomainFromUrl(url: string): string | null {
+  try {
+    const normalized = normalizeAppUrl(url);
+    if (!normalized) return null;
+    const parsed = new URL(normalized);
+    return parsed.hostname || null;
+  } catch {
+    return null;
+  }
+}
+
+function getFaviconUrl(url: string): string | null {
+  const host = getDomainFromUrl(url);
+  if (!host) return null;
+  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`;
+}
+
+function BrandLogoSvg({ preset, size = 24 }: { preset: AppPresetId; size?: number }) {
   switch (preset) {
     case 'instagram':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
-          <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-          <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="ig-grad" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#F58529" />
+              <stop offset="35%" stopColor="#DD2A7B" />
+              <stop offset="70%" stopColor="#8134AF" />
+              <stop offset="100%" stopColor="#515BD4" />
+            </linearGradient>
+          </defs>
+          <rect x="2" y="2" width="20" height="20" rx="6" fill="url(#ig-grad)" />
+          <rect x="6.2" y="6.2" width="11.6" height="11.6" rx="3.6" stroke="#FFFFFF" strokeWidth="1.8" />
+          <circle cx="12" cy="12" r="2.8" stroke="#FFFFFF" strokeWidth="1.8" />
+          <circle cx="15.7" cy="8.3" r="0.9" fill="#FFFFFF" />
         </svg>
       );
     case 'amazon':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M6 10.5c0-2.5 2-4 5.5-4s5 1.5 5 4v5.2c0 1 .4 1.6 1 2" />
-          <path d="M16.5 12.2c-4.5 0-8 1-8 3.3 0 1.4 1.1 2.2 2.7 2.2 1.8 0 3.3-.9 4.5-2.2" />
-          <path d="M3.5 19.2c4.2 2.6 11.5 2.7 16.5.2" />
-          <path d="M18.2 17.8l2.2 1.4-.9 2.3" />
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="6" fill="#232F3E" />
+          <path
+            d="M14.7 13.7c-.8.8-1.9 1.2-3 1.2-1.4 0-2.3-.7-2.3-1.8 0-1.4 1.2-2.2 3.3-2.3h1.3v.6c0 .9-.1 1.7.7 2.3Zm-1.2-4.6c-1.8 0-3.3.7-3.9 2.2l1.6.5c.3-.8 1-1.2 2-1.2 1 0 1.6.5 1.6 1.3v.3h-1.3c-2.8.1-4.7 1.1-4.7 3.2 0 1.8 1.4 3 3.4 3 1.3 0 2.4-.5 3.1-1.4.2.5.5.9 1 1.2l1.3-1c-.5-.5-.7-1-.7-1.9v-3c0-2.2-1.3-3.2-3.4-3.2Z"
+            fill="#FFFFFF"
+          />
+          <path
+            d="M6.2 17.5c3.4 2.1 8.3 2.2 11.7.2"
+            stroke="#FF9900"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <path d="M16.9 16.5l1.8.8-.6 1.9" stroke="#FF9900" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     case 'whatsapp':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="6" fill="#25D366" />
+          <path
+            d="M12 6a5.8 5.8 0 0 0-5 8.7L6.2 18l3.4-.9A5.8 5.8 0 1 0 12 6Z"
+            stroke="#FFFFFF"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M9.8 9.6c.2-.3.5-.3.7 0l.6.9c.1.2.1.4 0 .6l-.4.4c.4.8 1 1.4 1.8 1.8l.4-.4c.2-.1.4-.1.6 0l.9.6c.2.2.3.5.1.7-.4.5-1 .8-1.7.7-1.9-.3-3.5-1.9-3.8-3.8-.1-.6.2-1.2.8-1.5Z"
+            fill="#FFFFFF"
+          />
         </svg>
       );
     case 'youtube':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z" />
-          <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" fill="currentColor" stroke="none" />
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2" y="4.5" width="20" height="15" rx="4.5" fill="#FF0000" />
+          <polygon points="10,9 16,12 10,15" fill="#FFFFFF" />
         </svg>
       );
     case 'shopify':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5.5 7.5L7 20h10l1.5-12.5H5.5Z" fill="#95BF47" />
+          <path d="M9 7.5a3 3 0 0 1 6 0" stroke="#5E8E3E" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M12.8 11.4c-.9-.4-1.8-.1-1.8.6 0 1 2 .8 2 2.2 0 .9-.8 1.5-1.9 1.5-.7 0-1.4-.2-1.9-.6l.5-1c.4.3.9.5 1.3.5.5 0 .8-.2.8-.5 0-.8-2-.6-2-2.1 0-.9.8-1.6 2-1.6.6 0 1.2.2 1.6.4l-.6.6Z" fill="#FFFFFF" />
+        </svg>
+      );
     case 'flipkart':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="6" fill="#2874F0" />
+          <path d="M7.5 8h9l-1 10.5h-7L7.5 8Z" fill="#FFE500" />
+          <path d="M10.5 11.2h3.2m-3.2 0v4.3m0-2.2h2.4" stroke="#2874F0" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      );
     case 'etsy':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-          <line x1="3" y1="6" x2="21" y2="6" />
-          <path d="M16 10a4 4 0 0 1-8 0" />
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="6" fill="#F1641E" />
+          <path d="M15.2 8.2H9.6v3.4h4.5v1.5H9.6v3.4h5.6V18H8V6.7h7.2v1.5Z" fill="#FFFFFF" />
         </svg>
       );
     case 'drive':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 2L2 19h20L12 2z" />
-          <path d="M7.5 14h9" />
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M9.5 4h5l5.5 9.5h-5L9.5 4Z" fill="#FBBC04" />
+          <path d="M4 13.5L9.5 4l2.5 4.3L6.5 17.8 4 13.5Z" fill="#0F9D58" />
+          <path d="M6.5 17.8l2.5-4.3h11L17.5 17.8H6.5Z" fill="#4285F4" />
         </svg>
       );
     case 'website':
-      return <Globe size={size} />;
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="6" fill="#2563EB" />
+          <circle cx="12" cy="12" r="5.5" stroke="#FFFFFF" strokeWidth="1.6" />
+          <ellipse cx="12" cy="12" rx="2.5" ry="5.5" stroke="#FFFFFF" strokeWidth="1.4" />
+          <line x1="6.7" y1="12" x2="17.3" y2="12" stroke="#FFFFFF" strokeWidth="1.4" />
+        </svg>
+      );
     default:
-      return <Link2 size={size} />;
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="6" fill="#7C3AED" />
+          <circle cx="12" cy="12" r="5" stroke="#FFFFFF" strokeWidth="1.6" />
+          <path d="M7.5 12h9M12 7.5a7 7 0 0 1 0 9M12 7.5a7 7 0 0 0 0 9" stroke="#FFFFFF" strokeWidth="1.3" />
+        </svg>
+      );
   }
+}
+
+function AppLogoDisplay({
+  preset,
+  url,
+  label,
+  size = 26,
+  failedMap,
+  onFaviconError,
+}: {
+  preset: AppPresetId;
+  url: string;
+  label: string;
+  size?: number;
+  failedMap: Record<string, boolean>;
+  onFaviconError: (key: string) => void;
+}) {
+  const faviconUrl = url ? getFaviconUrl(url) : null;
+  const key = `${preset}:${url}`;
+
+  if (faviconUrl && !failedMap[key]) {
+    return (
+      <img
+        src={faviconUrl}
+        alt={`${label} logo`}
+        width={size}
+        height={size}
+        onError={() => onFaviconError(key)}
+        style={{
+          width: size,
+          height: size,
+          objectFit: 'contain',
+          borderRadius: 6,
+          display: 'block',
+        }}
+      />
+    );
+  }
+
+  return <BrandLogoSvg preset={preset} size={size} />;
 }
 
 function getPresetColor(preset: AppPresetId): string {
@@ -97,7 +207,12 @@ function normalizeSlots(list: any): DashboardAppShortcut[] {
   });
 }
 
-export function QuickAppsCard() {
+interface QuickAppsCardProps {
+  embedded?: boolean;
+  headerExtra?: React.ReactNode;
+}
+
+export function QuickAppsCard({ embedded = false, headerExtra }: QuickAppsCardProps) {
   const [apps, setApps] = useState<DashboardAppShortcut[]>(DEFAULT_DASHBOARD_APPS);
   const [editMode, setEditMode] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -105,6 +220,7 @@ export function QuickAppsCard() {
   const [formLabel, setFormLabel] = useState('');
   const [formUrl, setFormUrl] = useState('');
   const [saving, setSaving] = useState(false);
+  const [failedFavicons, setFailedFavicons] = useState<Record<string, boolean>>({});
 
   // Hydrate from localStorage then /api/settings
   useEffect(() => {
@@ -210,26 +326,42 @@ export function QuickAppsCard() {
     setEditingIndex(null);
   };
 
+  const markFaviconFailed = (key: string) => {
+    setFailedFavicons((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  };
+
   const activePresetMeta = APP_PRESETS.find((p) => p.id === formPreset) || APP_PRESETS[APP_PRESETS.length - 1];
 
   return (
     <>
-      <div className="card quickapps-square-card">
+      <div
+        className={embedded ? '' : 'card quickapps-square-card'}
+        style={
+          embedded
+            ? {
+                display: 'flex',
+                flexDirection: 'column',
+                height: '100%',
+                minHeight: 0,
+              }
+            : undefined
+        }
+      >
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 8,
-            marginBottom: 12,
+            marginBottom: 14,
             flexShrink: 0,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-            <LayoutGrid size={15} color="var(--accent-red)" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <LayoutGrid size={16} color="var(--accent-red)" />
             <span
               style={{
-                fontSize: 13.5,
+                fontSize: 15.5,
                 fontWeight: 700,
                 color: 'var(--text-primary)',
                 letterSpacing: '-0.01em',
@@ -240,246 +372,280 @@ export function QuickAppsCard() {
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setEditMode((prev) => !prev)}
-            className="btn btn-ghost btn-sm"
-            style={{
-              padding: '4px 9px',
-              fontSize: 11,
-              color: editMode ? 'var(--accent-red)' : 'var(--text-muted)',
-              backgroundColor: editMode ? 'var(--accent-red-subtle)' : 'transparent',
-            }}
-            title={editMode ? 'Finish customizing apps' : 'Customize app links'}
-          >
-            {editMode ? (
-              <>
-                <Check size={12} /> Done
-              </>
-            ) : (
-              <>
-                <Pencil size={11} /> Edit
-              </>
-            )}
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <button
+              type="button"
+              onClick={() => setEditMode((prev) => !prev)}
+              className="btn btn-ghost btn-sm"
+              style={{
+                padding: '4px 9px',
+                fontSize: 11,
+                color: editMode ? 'var(--accent-red)' : 'var(--text-muted)',
+                backgroundColor: editMode ? 'var(--accent-red-subtle)' : 'transparent',
+              }}
+              title={editMode ? 'Finish customizing apps' : 'Customize app links'}
+            >
+              {editMode ? (
+                <>
+                  <Check size={12} /> Done
+                </>
+              ) : (
+                <>
+                  <Pencil size={11} /> Edit
+                </>
+              )}
+            </button>
+            {headerExtra}
+          </div>
         </div>
 
-        {/* 2x2 Square App Grid */}
+        {/* Centered Square 2x2 App Grid */}
         <div
           style={{
             flex: 1,
-            display: 'grid',
-            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-            gridTemplateRows: 'repeat(2, minmax(0, 1fr))',
-            gap: 10,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
             minHeight: 0,
           }}
         >
-          {apps.slice(0, 4).map((slot, idx) => {
-            const hasUrl = Boolean(slot.url && slot.url.trim());
-            const color = slot.accentColor || getPresetColor(slot.preset);
+          <div
+            style={{
+              width: '100%',
+              maxWidth: embedded ? 276 : '100%',
+              aspectRatio: '1 / 1',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+              gridTemplateRows: 'repeat(2, minmax(0, 1fr))',
+              gap: 11,
+            }}
+          >
+            {apps.slice(0, 4).map((slot, idx) => {
+              const hasUrl = Boolean(slot.url && slot.url.trim());
+              const color = slot.accentColor || getPresetColor(slot.preset);
+              const isEmptyCustom = !hasUrl && slot.preset === 'custom';
 
-            if (!hasUrl || editMode) {
-              return (
-                <button
-                  key={slot.id}
-                  type="button"
-                  onClick={() => openEditor(idx)}
-                  style={{
-                    position: 'relative',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6,
-                    padding: 10,
-                    borderRadius: 16,
-                    backgroundColor: 'var(--bg-surface-elevated)',
-                    border: hasUrl
-                      ? '1px solid var(--accent-red-border)'
-                      : '1px dashed var(--border-default)',
-                    cursor: 'pointer',
-                    color: 'var(--text-primary)',
-                    transition: 'transform 140ms ease, border-color 140ms ease, background-color 140ms ease',
-                    minWidth: 0,
-                    minHeight: 0,
-                  }}
-                  title={hasUrl ? `Edit ${slot.label} link` : `Add link for ${slot.label}`}
-                >
-                  {editMode && (
-                    <span
+              if (!hasUrl || editMode) {
+                return (
+                  <button
+                    key={slot.id}
+                    type="button"
+                    onClick={() => openEditor(idx)}
+                    style={{
+                      position: 'relative',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                      padding: 10,
+                      borderRadius: 18,
+                      backgroundColor: 'var(--bg-surface-elevated)',
+                      border: hasUrl
+                        ? '1px solid var(--accent-red-border)'
+                        : '1px dashed var(--border-default)',
+                      cursor: 'pointer',
+                      color: 'var(--text-primary)',
+                      transition: 'transform 140ms ease, border-color 140ms ease, background-color 140ms ease',
+                      minWidth: 0,
+                      minHeight: 0,
+                    }}
+                    title={hasUrl ? `Edit ${slot.label} link` : `Add link for ${slot.label}`}
+                  >
+                    {editMode && (
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: 7,
+                          right: 7,
+                          width: 18,
+                          height: 18,
+                          borderRadius: '50%',
+                          backgroundColor: 'var(--accent-red-subtle)',
+                          color: 'var(--accent-red)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Pencil size={10} />
+                      </span>
+                    )}
+                    <div
                       style={{
-                        position: 'absolute',
-                        top: 6,
-                        right: 6,
-                        width: 18,
-                        height: 18,
-                        borderRadius: '50%',
-                        backgroundColor: 'var(--accent-red-subtle)',
-                        color: 'var(--accent-red)',
+                        width: 42,
+                        height: 42,
+                        borderRadius: 13,
+                        backgroundColor: isEmptyCustom ? 'var(--bg-card)' : '#FFFFFF',
+                        color: 'var(--text-muted)',
+                        border: `1px solid ${hasUrl ? `${color}44` : 'var(--border-subtle)'}`,
+                        boxShadow: isEmptyCustom ? 'none' : '0 4px 10px rgba(0, 0, 0, 0.08)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                      }}
-                    >
-                      <Pencil size={10} />
-                    </span>
-                  )}
-                  <div
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 12,
-                      backgroundColor: hasUrl ? `${color}1F` : 'var(--bg-card)',
-                      color: hasUrl ? color : 'var(--text-muted)',
-                      border: `1px solid ${hasUrl ? `${color}44` : 'var(--border-subtle)'}`,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {slot.preset === 'custom' && !hasUrl ? (
-                      <Plus size={18} />
-                    ) : (
-                      <AppBrandIcon preset={slot.preset} size={18} />
-                    )}
-                  </div>
-                  <div style={{ textAlign: 'center', minWidth: 0, width: '100%' }}>
-                    <div
-                      style={{
-                        fontSize: 11.5,
-                        fontWeight: 700,
-                        color: 'var(--text-primary)',
-                        whiteSpace: 'nowrap',
+                        flexShrink: 0,
                         overflow: 'hidden',
-                        textOverflow: 'ellipsis',
                       }}
                     >
-                      {slot.label}
+                      {isEmptyCustom ? (
+                        <Plus size={19} />
+                      ) : hasUrl ? (
+                        <AppLogoDisplay
+                          preset={slot.preset}
+                          url={slot.url}
+                          label={slot.label}
+                          size={26}
+                          failedMap={failedFavicons}
+                          onFaviconError={markFaviconFailed}
+                        />
+                      ) : (
+                        <BrandLogoSvg preset={slot.preset} size={26} />
+                      )}
                     </div>
-                    <div
-                      style={{
-                        fontSize: 9.5,
-                        fontWeight: 600,
-                        color: 'var(--accent-red)',
-                        marginTop: 1,
-                      }}
-                    >
-                      {hasUrl ? 'Edit link' : '+ Add link'}
+                    <div style={{ textAlign: 'center', minWidth: 0, width: '100%' }}>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 700,
+                          color: 'var(--text-primary)',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {slot.label}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 600,
+                          color: 'var(--accent-red)',
+                          marginTop: 1,
+                        }}
+                      >
+                        {hasUrl ? 'Edit link' : '+ Add link'}
+                      </div>
                     </div>
-                  </div>
-                </button>
-              );
-            }
+                  </button>
+                );
+              }
 
-            return (
-              <div
-                key={slot.id}
-                style={{
-                  position: 'relative',
-                  display: 'flex',
-                  minWidth: 0,
-                  minHeight: 0,
-                }}
-              >
-                <a
-                  href={slot.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="quickapp-tile-link"
+              return (
+                <div
+                  key={slot.id}
                   style={{
-                    flex: 1,
+                    position: 'relative',
                     display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6,
-                    padding: 10,
-                    borderRadius: 16,
-                    backgroundColor: 'var(--bg-surface-elevated)',
-                    border: '1px solid var(--border-subtle)',
-                    textDecoration: 'none',
-                    color: 'var(--text-primary)',
-                    transition: 'transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease',
                     minWidth: 0,
                     minHeight: 0,
                   }}
-                  title={`Open ${slot.label} (${slot.url})`}
                 >
-                  <div
+                  <a
+                    href={slot.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="quickapp-tile-link"
                     style={{
-                      width: 38,
-                      height: 38,
-                      borderRadius: 12,
-                      backgroundColor: `${color}22`,
-                      color,
-                      border: `1px solid ${color}40`,
+                      flex: 1,
                       display: 'flex',
+                      flexDirection: 'column',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <AppBrandIcon preset={slot.preset} size={19} />
-                  </div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 3,
-                      width: '100%',
+                      gap: 8,
+                      padding: 10,
+                      borderRadius: 18,
+                      backgroundColor: 'var(--bg-surface-elevated)',
+                      border: '1px solid var(--border-subtle)',
+                      textDecoration: 'none',
+                      color: 'var(--text-primary)',
+                      transition: 'transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease',
                       minWidth: 0,
+                      minHeight: 0,
                     }}
+                    title={`Open ${slot.label} (${slot.url})`}
                   >
-                    <span
+                    <div
                       style={{
-                        fontSize: 11.5,
-                        fontWeight: 700,
-                        color: 'var(--text-primary)',
-                        whiteSpace: 'nowrap',
+                        width: 44,
+                        height: 44,
+                        borderRadius: 13,
+                        backgroundColor: '#FFFFFF',
+                        border: '1px solid var(--border-subtle)',
+                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.09)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
                         overflow: 'hidden',
-                        textOverflow: 'ellipsis',
                       }}
                     >
-                      {slot.label}
-                    </span>
-                    <ExternalLink size={10} color="var(--text-tertiary)" style={{ flexShrink: 0 }} />
-                  </div>
-                </a>
+                      <AppLogoDisplay
+                        preset={slot.preset}
+                        url={slot.url}
+                        label={slot.label}
+                        size={28}
+                        failedMap={failedFavicons}
+                        onFaviconError={markFaviconFailed}
+                      />
+                    </div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 3,
+                        width: '100%',
+                        minWidth: 0,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 700,
+                          color: 'var(--text-primary)',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {slot.label}
+                      </span>
+                      <ExternalLink size={10} color="var(--text-tertiary)" style={{ flexShrink: 0 }} />
+                    </div>
+                  </a>
 
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    openEditor(idx);
-                  }}
-                  aria-label={`Customize ${slot.label}`}
-                  title={`Customize ${slot.label}`}
-                  style={{
-                    position: 'absolute',
-                    top: 6,
-                    right: 6,
-                    width: 20,
-                    height: 20,
-                    borderRadius: '50%',
-                    border: '1px solid var(--border-subtle)',
-                    backgroundColor: 'var(--bg-card)',
-                    color: 'var(--text-muted)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    opacity: 0.78,
-                  }}
-                >
-                  <Pencil size={10} />
-                </button>
-              </div>
-            );
-          })}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      openEditor(idx);
+                    }}
+                    aria-label={`Customize ${slot.label}`}
+                    title={`Customize ${slot.label}`}
+                    style={{
+                      position: 'absolute',
+                      top: 7,
+                      right: 7,
+                      width: 20,
+                      height: 20,
+                      borderRadius: '50%',
+                      border: '1px solid var(--border-subtle)',
+                      backgroundColor: 'var(--bg-card)',
+                      color: 'var(--text-muted)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      opacity: 0.82,
+                    }}
+                  >
+                    <Pencil size={10} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -522,8 +688,8 @@ export function QuickAppsCard() {
                       cursor: 'pointer',
                     }}
                   >
-                    <span style={{ color: preset.color, display: 'inline-flex' }}>
-                      <AppBrandIcon preset={preset.id} size={13} />
+                    <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                      <BrandLogoSvg preset={preset.id} size={15} />
                     </span>
                     {preset.label}
                   </button>
@@ -554,8 +720,8 @@ export function QuickAppsCard() {
               placeholder={activePresetMeta.placeholder}
               required
             />
-            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              Example: instagram.com/layers3d, amazon.in/..., or https://yourwebsite.com
+            <span style={{ fontSize: 11, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 5, marginTop: 4 }}>
+              <Globe size={11} /> Automatically loads the site&apos;s logo / favicon from your URL.
             </span>
           </div>
 

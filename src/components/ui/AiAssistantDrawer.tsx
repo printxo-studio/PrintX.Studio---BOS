@@ -29,6 +29,11 @@ import {
   Bot,
   ChevronRight,
   Ban,
+  Mic,
+  MicOff,
+  Volume2,
+  VolumeX,
+  Square,
 } from 'lucide-react';
 import GlideSelect from '@/components/ui/GlideSelect';
 import { emitDataUpdated } from '@/lib/live';
@@ -68,6 +73,22 @@ interface AiAssistantDrawerProps {
 
 const STORAGE_KEY = 'layers3d_ai_chat_v1';
 const EXPANDED_KEY = 'layers3d_ai_expanded';
+const VOICE_REPLY_KEY = 'layers3d_ai_voice_reply';
+
+function stripMarkdownForSpeech(md: string): string {
+  return md
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/`{1,3}[^`]*`{1,3}/g, (m) => m.replace(/`/g, ''))
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^\|[\s:|-]+\|$/gm, '')
+    .replace(/\|/g, ', ')
+    .replace(/\*\*|\*|__/g, '')
+    .replace(/^\s*[-*•]\s+/gm, '')
+    .replace(/\n{2,}/g, '. ')
+    .replace(/\n/g, ', ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
 
 const ASK_SUGGESTIONS = [
   {
@@ -378,6 +399,13 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
+  // Voice conversation state (Web Speech API STT + SpeechSynthesis TTS)
+  const [isListening, setIsListening] = useState(false);
+  const [interimTranscript, setInterimTranscript] = useState('');
+  const [voiceReplyEnabled, setVoiceReplyEnabled] = useState(true);
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+
   // OpenAI config state (reuses /api/ai/config)
   const [showKeyPanel, setShowKeyPanel] = useState(false);
   const [aiConfig, setAiConfig] = useState<{
@@ -402,8 +430,12 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
 
   const threadEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const recognitionRef = useRef<any>(null);
+  const interimRef = useRef('');
+  const voiceHandledRef = useRef(false);
+  const sendMessageRef = useRef<(textToSend?: string, fromVoice?: boolean) => Promise<void>>();
 
-  // Hydrate saved chat history & expanded preference
+  // Hydrate saved chat history & preferences
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -413,6 +445,10 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
       }
       if (localStorage.getItem(EXPANDED_KEY) === 'true') {
         setIsExpanded(true);
+      }
+      const savedVoice = localStorage.getItem(VOICE_REPLY_KEY);
+      if (savedVoice === 'false') {
+        setVoiceReplyEnabled(false);
       }
     } catch {}
     setHydrated(true);
@@ -437,6 +473,20 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
     } catch {}
   }, [messages, hydrated]);
 
+  const stopSpeaking = useCallback(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingMsgId(null);
+  }, []);
+
+  const stopListening = useCallback(() => {
+    try {
+      recognitionRef.current?.stop();
+    } catch {}
+    setIsListening(false);
+  }, []);
+
   const loadAiConfig = useCallback(async () => {
     try {
       const res = await fetch('/api/ai/config', { cache: 'no-store' });
@@ -460,8 +510,23 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
       setTimeout(() => {
         textareaRef.current?.focus();
       }, 80);
+    } else {
+      stopListening();
+      stopSpeaking();
     }
-  }, [isOpen, loadAiConfig]);
+  }, [isOpen, loadAiConfig, stopListening, stopSpeaking]);
+
+  // Cleanup voice recognition & speech on unmount
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.abort();
+      } catch {}
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   // Escape key closes drawer
   useEffect(() => {
@@ -576,10 +641,49 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
     }
   };
 
-  const sendMessage = async (textToSend?: string) => {
+  const speakMessage = useCallback(
+    (msgId: string, rawText: string) => {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      if (speakingMsgId === msgId) {
+        stopSpeaking();
+        return;
+      }
+      const clean = stripMarkdownForSpeech(rawText);
+      if (!clean) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(clean);
+      const voices = window.speechSynthesis.getVoices();
+      const preferred =
+        voices.find((v) => v.lang.startsWith('en-IN')) ||
+        voices.find((v) => v.lang.startsWith('en-US')) ||
+        voices.find((v) => v.lang.startsWith('en'));
+      if (preferred) utterance.voice = preferred;
+      utterance.rate = 1.02;
+      utterance.pitch = 1.0;
+      utterance.onend = () => setSpeakingMsgId((curr) => (curr === msgId ? null : curr));
+      utterance.onerror = () => setSpeakingMsgId((curr) => (curr === msgId ? null : curr));
+      setSpeakingMsgId(msgId);
+      window.speechSynthesis.speak(utterance);
+    },
+    [speakingMsgId, stopSpeaking]
+  );
+
+  const toggleVoiceReply = () => {
+    setVoiceReplyEnabled((prev) => {
+      const next = !prev;
+      if (!next) stopSpeaking();
+      try {
+        localStorage.setItem(VOICE_REPLY_KEY, String(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const sendMessage = async (textToSend?: string, fromVoice = false) => {
     const content = (textToSend ?? input).trim();
     if (!content || sending) return;
 
+    setVoiceError(null);
     const userMsg: ChatMessage = {
       id: createMsgId(),
       role: 'user',
@@ -606,28 +710,35 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
+        const errContent = `**Unable to respond:** ${data.error || `Request failed (HTTP ${res.status}).`}`;
+        const errId = createMsgId();
         setMessages((prev) => [
           ...prev,
           {
-            id: createMsgId(),
+            id: errId,
             role: 'assistant',
-            content: `**Unable to respond:** ${data.error || `Request failed (HTTP ${res.status}).`}`,
+            content: errContent,
             timestamp: new Date().toISOString(),
             engine: 'bos-engine',
           },
         ]);
+        if (fromVoice && voiceReplyEnabled) {
+          speakMessage(errId, errContent);
+        }
       } else {
         const actions: AiActionProposal[] = Array.isArray(data.actions) ? data.actions : [];
         const initialStates: Record<string, ActionExecutionState> = {};
         actions.forEach((a) => {
           initialStates[a.id] = { status: 'idle' };
         });
+        const replyText = data.reply || 'Done.';
+        const replyId = createMsgId();
         setMessages((prev) => [
           ...prev,
           {
-            id: createMsgId(),
+            id: replyId,
             role: 'assistant',
-            content: data.reply || 'Done.',
+            content: replyText,
             timestamp: data.timestamp || new Date().toISOString(),
             engine: data.engine,
             model: data.model,
@@ -635,20 +746,143 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
             actionStates: initialStates,
           },
         ]);
+        if (fromVoice && voiceReplyEnabled) {
+          speakMessage(replyId, replyText);
+        }
       }
     } catch (err: any) {
+      const netContent = `**Connection error:** ${err?.message || 'Could not reach LAYERS AI right now.'}`;
       setMessages((prev) => [
         ...prev,
         {
           id: createMsgId(),
           role: 'assistant',
-          content: `**Connection error:** ${err?.message || 'Could not reach LAYERS AI right now.'}`,
+          content: netContent,
           timestamp: new Date().toISOString(),
           engine: 'bos-engine',
         },
       ]);
     } finally {
       setSending(false);
+    }
+  };
+
+  sendMessageRef.current = sendMessage;
+
+  const cancelListening = () => {
+    voiceHandledRef.current = true;
+    interimRef.current = '';
+    setInterimTranscript('');
+    try {
+      recognitionRef.current?.abort();
+    } catch {}
+    setIsListening(false);
+  };
+
+  const toggleListening = () => {
+    if (sending) return;
+    setVoiceError(null);
+
+    if (isListening) {
+      // Stop and send whatever was captured so far
+      const captured = interimRef.current.trim();
+      if (captured && !voiceHandledRef.current) {
+        voiceHandledRef.current = true;
+        interimRef.current = '';
+        setInterimTranscript('');
+        stopListening();
+        void sendMessageRef.current?.(captured, true);
+      } else {
+        stopListening();
+      }
+      return;
+    }
+
+    const SpeechRec =
+      typeof window !== 'undefined'
+        ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+        : null;
+
+    if (!SpeechRec) {
+      setVoiceError('Voice input is not supported in this browser. Please use Chrome, Edge, or Safari.');
+      return;
+    }
+
+    stopSpeaking();
+    interimRef.current = '';
+    voiceHandledRef.current = false;
+    setInterimTranscript('');
+
+    try {
+      const recognition = new SpeechRec();
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+      recognition.lang = navigator.language || 'en-IN';
+
+      recognition.onstart = () => {
+        setIsListening(true);
+      };
+
+      recognition.onresult = (event: any) => {
+        let finalText = '';
+        let interimText = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const res = event.results[i];
+          const text = res[0]?.transcript || '';
+          if (res.isFinal) {
+            finalText += text;
+          } else {
+            interimText += text;
+          }
+        }
+        const combined = (finalText || interimText).trim();
+        interimRef.current = combined;
+        setInterimTranscript(combined);
+
+        if (finalText.trim() && !voiceHandledRef.current) {
+          voiceHandledRef.current = true;
+          const spoken = finalText.trim();
+          interimRef.current = '';
+          setInterimTranscript('');
+          try {
+            recognition.stop();
+          } catch {}
+          setIsListening(false);
+          void sendMessageRef.current?.(spoken, true);
+        }
+      };
+
+      recognition.onerror = (event: any) => {
+        const code = event?.error;
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          setVoiceError('Microphone access was blocked. Allow microphone permission in your browser settings.');
+        } else if (code === 'no-speech') {
+          setVoiceError('No speech heard — tap the mic and speak clearly.');
+        } else if (code !== 'aborted') {
+          setVoiceError(`Voice error: ${code || 'Could not capture audio.'}`);
+        }
+        setIsListening(false);
+        setInterimTranscript('');
+        interimRef.current = '';
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+        const leftover = interimRef.current.trim();
+        if (leftover && !voiceHandledRef.current) {
+          voiceHandledRef.current = true;
+          interimRef.current = '';
+          setInterimTranscript('');
+          void sendMessageRef.current?.(leftover, true);
+        }
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch (err: any) {
+      setVoiceError(err?.message || 'Unable to start microphone.');
+      setIsListening(false);
     }
   };
 
@@ -1286,6 +1520,70 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
         .lai-textarea::placeholder {
           color: var(--text-tertiary);
         }
+        .lai-mic-btn {
+          width: 36px;
+          height: 36px;
+          border-radius: 12px;
+          border: 1px solid var(--border-default);
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          flex-shrink: 0;
+          background: var(--bg-card);
+          color: var(--text-secondary);
+          transition: transform 120ms ease, background 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+        }
+        .lai-mic-btn:hover:not(:disabled) {
+          border-color: var(--accent-red-border);
+          color: var(--accent-red);
+          background: var(--accent-red-subtle);
+        }
+        .lai-mic-btn.listening {
+          background: var(--accent-red);
+          color: #fff;
+          border-color: var(--accent-red);
+          box-shadow: 0 0 0 4px var(--accent-red-glow);
+          animation: laiMicPulse 1.4s infinite ease-in-out;
+        }
+        .lai-mic-btn:disabled {
+          opacity: 0.45;
+          cursor: not-allowed;
+        }
+        .lai-voice-banner {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 8px 12px;
+          border-radius: 13px;
+          background: var(--accent-red-subtle);
+          border: 1px solid var(--accent-red-border);
+          color: var(--text-primary);
+          font-size: 12px;
+        }
+        .lai-voice-banner.error {
+          background: var(--status-danger-bg);
+          border-color: var(--status-danger-border);
+          color: var(--status-danger);
+        }
+        .lai-voice-wave {
+          display: inline-flex;
+          align-items: center;
+          gap: 2.5px;
+          height: 14px;
+          flex-shrink: 0;
+        }
+        .lai-voice-wave span {
+          width: 3px;
+          border-radius: 999px;
+          background: var(--accent-red);
+          animation: laiWave 0.9s infinite ease-in-out;
+        }
+        .lai-voice-wave span:nth-child(1) { height: 6px; animation-delay: 0s; }
+        .lai-voice-wave span:nth-child(2) { height: 12px; animation-delay: 0.15s; }
+        .lai-voice-wave span:nth-child(3) { height: 8px; animation-delay: 0.3s; }
+        .lai-voice-wave span:nth-child(4) { height: 13px; animation-delay: 0.45s; }
         .lai-send-btn {
           width: 36px;
           height: 36px;
@@ -1328,6 +1626,14 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
         @keyframes laiPulse {
           0%, 80%, 100% { opacity: 0.25; transform: scale(0.85); }
           40% { opacity: 1; transform: scale(1.1); }
+        }
+        @keyframes laiMicPulse {
+          0%, 100% { box-shadow: 0 0 0 3px var(--accent-red-glow); }
+          50% { box-shadow: 0 0 0 7px var(--accent-red-subtle); }
+        }
+        @keyframes laiWave {
+          0%, 100% { transform: scaleY(0.5); opacity: 0.7; }
+          50% { transform: scaleY(1.15); opacity: 1; }
         }
         @media (max-width: 600px) {
           .lai-overlay {
@@ -1390,6 +1696,15 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
               </div>
 
               <div className="lai-header-actions">
+                <button
+                  type="button"
+                  onClick={toggleVoiceReply}
+                  className={`lai-icon-btn ${voiceReplyEnabled ? 'active' : ''}`}
+                  title={voiceReplyEnabled ? 'Voice replies ON (AI speaks back to voice prompts)' : 'Voice replies muted'}
+                  aria-label={voiceReplyEnabled ? 'Mute voice replies' : 'Enable voice replies'}
+                >
+                  {voiceReplyEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -1772,6 +2087,22 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
                           <button
                             type="button"
                             className="lai-copy-btn"
+                            onClick={() => speakMessage(msg.id, msg.content)}
+                            title={speakingMsgId === msg.id ? 'Stop speaking' : 'Listen to response'}
+                          >
+                            {speakingMsgId === msg.id ? (
+                              <>
+                                <Square size={10} /> Stop
+                              </>
+                            ) : (
+                              <>
+                                <Volume2 size={11} /> Speak
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            className="lai-copy-btn"
                             onClick={() => void handleCopy(msg.id, msg.content)}
                             title="Copy response"
                           >
@@ -1815,17 +2146,99 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
           {/* Composer */}
           <div className="lai-composer-wrap">
             <div className="lai-composer-inner">
+              {isListening && (
+                <div className="lai-voice-banner" role="status" aria-live="polite">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0, flex: 1 }}>
+                    <span className="lai-voice-wave" aria-hidden="true">
+                      <span />
+                      <span />
+                      <span />
+                      <span />
+                    </span>
+                    <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {interimTranscript ? `"${interimTranscript}"` : 'Listening... speak your command or question'}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      onClick={toggleListening}
+                      className="btn btn-primary btn-sm"
+                      style={{ fontSize: 11, padding: '4px 10px', minHeight: 28 }}
+                    >
+                      Send
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cancelListening}
+                      className="btn btn-ghost btn-sm"
+                      style={{ fontSize: 11, padding: '4px 8px', minHeight: 28 }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {!isListening && speakingMsgId && (
+                <div className="lai-voice-banner">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span className="lai-voice-wave" aria-hidden="true">
+                      <span />
+                      <span />
+                      <span />
+                      <span />
+                    </span>
+                    <span style={{ fontWeight: 600 }}>LAYERS AI is speaking...</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={stopSpeaking}
+                    className="btn btn-secondary btn-sm"
+                    style={{ fontSize: 11, padding: '4px 10px', minHeight: 28 }}
+                  >
+                    <Square size={10} /> Stop
+                  </button>
+                </div>
+              )}
+
+              {voiceError && (
+                <div className="lai-voice-banner error">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <MicOff size={13} /> {voiceError}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setVoiceError(null)}
+                    style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', padding: 2 }}
+                    aria-label="Dismiss voice notice"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              )}
+
               <div className="lai-composer-box">
                 <textarea
                   ref={textareaRef}
                   rows={1}
                   className="lai-textarea"
-                  placeholder="Ask about your BOS or request a change... (e.g. Add expense 950 for packaging)"
+                  placeholder={isListening ? 'Listening via microphone...' : 'Ask, speak, or request a change... (e.g. Add expense 950)'}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleComposerKeyDown}
                   disabled={sending}
                 />
+                <button
+                  type="button"
+                  onClick={toggleListening}
+                  disabled={sending}
+                  className={`lai-mic-btn ${isListening ? 'listening' : ''}`}
+                  title={isListening ? 'Stop listening & send' : 'Speak with LAYERS AI'}
+                  aria-label={isListening ? 'Stop voice input' : 'Speak with LAYERS AI'}
+                >
+                  {isListening ? <Square size={14} /> : <Mic size={16} />}
+                </button>
                 <button
                   type="button"
                   onClick={() => void sendMessage()}
@@ -1837,7 +2250,7 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
                 </button>
               </div>
               <div className="lai-footnote">
-                Connected live to BOS data &bull; Changes require confirmation &bull; Shift+Enter for new line
+                Connected live to BOS data &bull; Tap mic to speak &bull; Changes require confirmation
               </div>
             </div>
           </div>
