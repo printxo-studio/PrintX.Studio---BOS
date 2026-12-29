@@ -38,11 +38,13 @@ function getFaviconUrl(url: string): string | null {
   return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`;
 }
 
-function BrandLogoSvg({ preset, size = 24 }: { preset: AppPresetId; size?: number }) {
+function BrandLogoSvg({ preset, size = 24, fill = false }: { preset: AppPresetId; size?: number; fill?: boolean }) {
+  const w = fill ? '100%' : size;
+  const h = fill ? '100%' : size;
   switch (preset) {
     case 'instagram':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg width={w} height={h} viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <defs>
             <linearGradient id="ig-grad" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stopColor="#F58529" />
@@ -59,7 +61,7 @@ function BrandLogoSvg({ preset, size = 24 }: { preset: AppPresetId; size?: numbe
       );
     case 'amazon':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg width={w} height={h} viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <rect x="2" y="2" width="20" height="20" rx="6" fill="#232F3E" />
           <path
             d="M14.7 13.7c-.8.8-1.9 1.2-3 1.2-1.4 0-2.3-.7-2.3-1.8 0-1.4 1.2-2.2 3.3-2.3h1.3v.6c0 .9-.1 1.7.7 2.3Zm-1.2-4.6c-1.8 0-3.3.7-3.9 2.2l1.6.5c.3-.8 1-1.2 2-1.2 1 0 1.6.5 1.6 1.3v.3h-1.3c-2.8.1-4.7 1.1-4.7 3.2 0 1.8 1.4 3 3.4 3 1.3 0 2.4-.5 3.1-1.4.2.5.5.9 1 1.2l1.3-1c-.5-.5-.7-1-.7-1.9v-3c0-2.2-1.3-3.2-3.4-3.2Z"
@@ -76,7 +78,7 @@ function BrandLogoSvg({ preset, size = 24 }: { preset: AppPresetId; size?: numbe
       );
     case 'whatsapp':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg width={w} height={h} viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <rect x="2" y="2" width="20" height="20" rx="6" fill="#25D366" />
           <path
             d="M12 6a5.8 5.8 0 0 0-5 8.7L6.2 18l3.4-.9A5.8 5.8 0 1 0 12 6Z"
@@ -92,14 +94,14 @@ function BrandLogoSvg({ preset, size = 24 }: { preset: AppPresetId; size?: numbe
       );
     case 'youtube':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg width={w} height={h} viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <rect x="2" y="4.5" width="20" height="15" rx="4.5" fill="#FF0000" />
           <polygon points="10,9 16,12 10,15" fill="#FFFFFF" />
         </svg>
       );
     case 'shopify':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg width={w} height={h} viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M5.5 7.5L7 20h10l1.5-12.5H5.5Z" fill="#95BF47" />
           <path d="M9 7.5a3 3 0 0 1 6 0" stroke="#5E8E3E" strokeWidth="1.8" strokeLinecap="round" />
           <path d="M12.8 11.4c-.9-.4-1.8-.1-1.8.6 0 1 2 .8 2 2.2 0 .9-.8 1.5-1.9 1.5-.7 0-1.4-.2-1.9-.6l.5-1c.4.3.9.5 1.3.5.5 0 .8-.2.8-.5 0-.8-2-.6-2-2.1 0-.9.8-1.6 2-1.6.6 0 1.2.2 1.6.4l-.6.6Z" fill="#FFFFFF" />
@@ -107,7 +109,7 @@ function BrandLogoSvg({ preset, size = 24 }: { preset: AppPresetId; size?: numbe
       );
     case 'flipkart':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg width={w} height={h} viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <rect x="2" y="2" width="20" height="20" rx="6" fill="#2874F0" />
           <path d="M7.5 8h9l-1 10.5h-7L7.5 8Z" fill="#FFE500" />
           <path d="M10.5 11.2h3.2m-3.2 0v4.3m0-2.2h2.4" stroke="#2874F0" strokeWidth="1.6" strokeLinecap="round" />
@@ -115,14 +117,14 @@ function BrandLogoSvg({ preset, size = 24 }: { preset: AppPresetId; size?: numbe
       );
     case 'etsy':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg width={w} height={h} viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <rect x="2" y="2" width="20" height="20" rx="6" fill="#F1641E" />
           <path d="M15.2 8.2H9.6v3.4h4.5v1.5H9.6v3.4h5.6V18H8V6.7h7.2v1.5Z" fill="#FFFFFF" />
         </svg>
       );
     case 'drive':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg width={w} height={h} viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M9.5 4h5l5.5 9.5h-5L9.5 4Z" fill="#FBBC04" />
           <path d="M4 13.5L9.5 4l2.5 4.3L6.5 17.8 4 13.5Z" fill="#0F9D58" />
           <path d="M6.5 17.8l2.5-4.3h11L17.5 17.8H6.5Z" fill="#4285F4" />
@@ -130,7 +132,7 @@ function BrandLogoSvg({ preset, size = 24 }: { preset: AppPresetId; size?: numbe
       );
     case 'website':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg width={w} height={h} viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <rect x="2" y="2" width="20" height="20" rx="6" fill="#2563EB" />
           <circle cx="12" cy="12" r="5.5" stroke="#FFFFFF" strokeWidth="1.6" />
           <ellipse cx="12" cy="12" rx="2.5" ry="5.5" stroke="#FFFFFF" strokeWidth="1.4" />
@@ -139,7 +141,7 @@ function BrandLogoSvg({ preset, size = 24 }: { preset: AppPresetId; size?: numbe
       );
     default:
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg width={w} height={h} viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <rect x="2" y="2" width="20" height="20" rx="6" fill="#7C3AED" />
           <circle cx="12" cy="12" r="5" stroke="#FFFFFF" strokeWidth="1.6" />
           <path d="M7.5 12h9M12 7.5a7 7 0 0 1 0 9M12 7.5a7 7 0 0 0 0 9" stroke="#FFFFFF" strokeWidth="1.3" />
@@ -153,6 +155,7 @@ function AppLogoDisplay({
   url,
   label,
   size = 26,
+  fill = false,
   failedMap,
   onFaviconError,
 }: {
@@ -160,6 +163,7 @@ function AppLogoDisplay({
   url: string;
   label: string;
   size?: number;
+  fill?: boolean;
   failedMap: Record<string, boolean>;
   onFaviconError: (key: string) => void;
 }) {
@@ -171,21 +175,19 @@ function AppLogoDisplay({
       <img
         src={faviconUrl}
         alt={`${label} logo`}
-        width={size}
-        height={size}
         onError={() => onFaviconError(key)}
         style={{
-          width: size,
-          height: size,
+          width: fill ? '82%' : size,
+          height: fill ? '82%' : size,
           objectFit: 'contain',
-          borderRadius: 6,
+          borderRadius: 10,
           display: 'block',
         }}
       />
     );
   }
 
-  return <BrandLogoSvg preset={preset} size={size} />;
+  return <BrandLogoSvg preset={preset} size={size} fill={fill} />;
 }
 
 function getPresetColor(preset: AppPresetId): string {
@@ -412,7 +414,7 @@ export function QuickAppsCard({ embedded = false, headerExtra }: QuickAppsCardPr
           <div
             style={{
               width: '100%',
-              maxWidth: embedded ? 276 : '100%',
+              maxWidth: embedded ? 296 : '100%',
               aspectRatio: '1 / 1',
               display: 'grid',
               gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
@@ -436,9 +438,9 @@ export function QuickAppsCard({ embedded = false, headerExtra }: QuickAppsCardPr
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 8,
-                      padding: 10,
+                      justifyContent: 'space-between',
+                      gap: 5,
+                      padding: '8px 8px 7px',
                       borderRadius: 18,
                       backgroundColor: 'var(--bg-surface-elevated)',
                       border: hasUrl
@@ -456,8 +458,8 @@ export function QuickAppsCard({ embedded = false, headerExtra }: QuickAppsCardPr
                       <span
                         style={{
                           position: 'absolute',
-                          top: 7,
-                          right: 7,
+                          top: 6,
+                          right: 6,
                           width: 18,
                           height: 18,
                           borderRadius: '50%',
@@ -466,6 +468,7 @@ export function QuickAppsCard({ embedded = false, headerExtra }: QuickAppsCardPr
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
+                          zIndex: 2,
                         }}
                       >
                         <Pencil size={10} />
@@ -473,40 +476,43 @@ export function QuickAppsCard({ embedded = false, headerExtra }: QuickAppsCardPr
                     )}
                     <div
                       style={{
-                        width: 42,
-                        height: 42,
-                        borderRadius: 13,
+                        flex: '1 1 0',
+                        minHeight: 0,
+                        aspectRatio: '1 / 1',
+                        maxWidth: '100%',
+                        borderRadius: 16,
                         backgroundColor: isEmptyCustom ? 'var(--bg-card)' : '#FFFFFF',
                         color: 'var(--text-muted)',
                         border: `1px solid ${hasUrl ? `${color}44` : 'var(--border-subtle)'}`,
-                        boxShadow: isEmptyCustom ? 'none' : '0 4px 10px rgba(0, 0, 0, 0.08)',
+                        boxShadow: isEmptyCustom ? 'none' : '0 4px 12px rgba(0, 0, 0, 0.1)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        flexShrink: 0,
                         overflow: 'hidden',
+                        padding: isEmptyCustom ? 0 : 4,
                       }}
                     >
                       {isEmptyCustom ? (
-                        <Plus size={19} />
+                        <Plus size={36} />
                       ) : hasUrl ? (
                         <AppLogoDisplay
                           preset={slot.preset}
                           url={slot.url}
                           label={slot.label}
-                          size={26}
+                          fill
                           failedMap={failedFavicons}
                           onFaviconError={markFaviconFailed}
                         />
                       ) : (
-                        <BrandLogoSvg preset={slot.preset} size={26} />
+                        <BrandLogoSvg preset={slot.preset} fill />
                       )}
                     </div>
-                    <div style={{ textAlign: 'center', minWidth: 0, width: '100%' }}>
+                    <div style={{ textAlign: 'center', minWidth: 0, width: '100%', flexShrink: 0 }}>
                       <div
                         style={{
-                          fontSize: 12,
+                          fontSize: 11.5,
                           fontWeight: 700,
+                          lineHeight: 1.15,
                           color: 'var(--text-primary)',
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
@@ -517,8 +523,9 @@ export function QuickAppsCard({ embedded = false, headerExtra }: QuickAppsCardPr
                       </div>
                       <div
                         style={{
-                          fontSize: 10,
+                          fontSize: 9.5,
                           fontWeight: 600,
+                          lineHeight: 1.15,
                           color: 'var(--accent-red)',
                           marginTop: 1,
                         }}
@@ -550,9 +557,9 @@ export function QuickAppsCard({ embedded = false, headerExtra }: QuickAppsCardPr
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 8,
-                      padding: 10,
+                      justifyContent: 'space-between',
+                      gap: 5,
+                      padding: '8px 8px 7px',
                       borderRadius: 18,
                       backgroundColor: 'var(--bg-surface-elevated)',
                       border: '1px solid var(--border-subtle)',
@@ -566,24 +573,26 @@ export function QuickAppsCard({ embedded = false, headerExtra }: QuickAppsCardPr
                   >
                     <div
                       style={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: 13,
+                        flex: '1 1 0',
+                        minHeight: 0,
+                        aspectRatio: '1 / 1',
+                        maxWidth: '100%',
+                        borderRadius: 16,
                         backgroundColor: '#FFFFFF',
                         border: '1px solid var(--border-subtle)',
-                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.09)',
+                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        flexShrink: 0,
                         overflow: 'hidden',
+                        padding: 4,
                       }}
                     >
                       <AppLogoDisplay
                         preset={slot.preset}
                         url={slot.url}
                         label={slot.label}
-                        size={28}
+                        fill
                         failedMap={failedFavicons}
                         onFaviconError={markFaviconFailed}
                       />
@@ -596,12 +605,14 @@ export function QuickAppsCard({ embedded = false, headerExtra }: QuickAppsCardPr
                         gap: 3,
                         width: '100%',
                         minWidth: 0,
+                        flexShrink: 0,
                       }}
                     >
                       <span
                         style={{
-                          fontSize: 12,
+                          fontSize: 11.5,
                           fontWeight: 700,
+                          lineHeight: 1.2,
                           color: 'var(--text-primary)',
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
