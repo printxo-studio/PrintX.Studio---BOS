@@ -101,11 +101,16 @@ export async function GET(request: Request) {
 
     const response = NextResponse.redirect(`${origin}/`);
     response.cookies.delete(OAUTH_STATE_COOKIE);
+    const forwardedProto = request.headers.get('x-forwarded-proto') || '';
+    const isHttps =
+      forwardedProto.split(',')[0].trim() === 'https' ||
+      request.url.startsWith('https://');
+
     response.cookies.set({
       name: COOKIE_NAME,
       value: token,
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isHttps,
       sameSite: 'lax',
       path: '/',
       maxAge: 14 * 24 * 60 * 60,
