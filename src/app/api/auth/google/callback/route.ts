@@ -3,6 +3,8 @@ import { cookies } from 'next/headers';
 import { authenticateGoogleColleague } from '@/lib/auth';
 import { createSessionToken, COOKIE_NAME } from '@/lib/session';
 
+export const dynamic = 'force-dynamic';
+
 const OAUTH_STATE_COOKIE = 'layers3d_google_oauth_state';
 
 export async function GET(request: Request) {

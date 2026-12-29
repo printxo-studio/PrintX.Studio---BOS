@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -86,10 +87,10 @@ export default function FinanceHubPage() {
     setLoading(true);
     try {
       const [invRes, payRes, expRes, custRes] = await Promise.all([
-        fetch('/api/finance/invoices'),
-        fetch('/api/finance/payments'),
-        fetch('/api/finance/expenses'),
-        fetch('/api/crm/customers'),
+        fetch('/api/finance/invoices', { cache: 'no-store' }),
+        fetch('/api/finance/payments', { cache: 'no-store' }),
+        fetch('/api/finance/expenses', { cache: 'no-store' }),
+        fetch('/api/crm/customers', { cache: 'no-store' }),
       ]);
 
       if (invRes.ok) setInvoices(await invRes.json());
@@ -106,6 +107,11 @@ export default function FinanceHubPage() {
   useEffect(() => {
     loadData();
   }, []);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void loadData();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   // Commercial Metrics
   const totalBilled = invoices
@@ -791,7 +797,7 @@ export default function FinanceHubPage() {
               options={[
                 { value: 'ALL', label: 'All Invoice Status' },
                 { value: 'PAID', label: 'Paid' },
-                { value: 'PARTIAL', label: 'Partial' },
+                { value: 'PARTIALLY_PAID', label: 'Partial' },
                 { value: 'ISSUED', label: 'Issued / Pending' },
                 { value: 'OVERDUE', label: 'Overdue' },
               ]}
@@ -830,10 +836,10 @@ export default function FinanceHubPage() {
           data={invoices.filter(
             (inv) =>
               (statusFilter === 'ALL' || inv.status === statusFilter) &&
-              matchesDateRange(inv.issueDate || inv.createdAt, dateRange)
+              matchesDateRange(inv.invoiceDate || inv.createdAt, dateRange)
           )}
           searchPlaceholder="Search invoices by number, customer..."
-          searchKeys={['invoiceNumber']}
+          searchKeys={['invoiceNumber', 'customer']}
           pageSize={10}
         />
       )}
@@ -843,7 +849,7 @@ export default function FinanceHubPage() {
           columns={paymentColumns}
           data={payments.filter((p) => matchesDateRange(p.paymentDate || p.createdAt, dateRange))}
           searchPlaceholder="Search payments by receipt, reference, customer..."
-          searchKeys={['paymentCode', 'referenceNumber']}
+          searchKeys={['paymentCode', 'referenceNumber', 'customer']}
           pageSize={10}
         />
       )}

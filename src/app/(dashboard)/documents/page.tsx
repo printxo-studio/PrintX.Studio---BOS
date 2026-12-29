@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -115,8 +116,8 @@ export default function DocumentsPage() {
     setLoading(true);
     try {
       const [sopRes, docRes] = await Promise.all([
-        fetch(`/api/sops?category=${categoryFilter}`),
-        fetch('/api/documents'),
+        fetch(`/api/sops?category=${categoryFilter}`, { cache: 'no-store' }),
+        fetch('/api/documents', { cache: 'no-store' }),
       ]);
 
       if (sopRes.ok) setSops(await sopRes.json());
@@ -131,6 +132,11 @@ export default function DocumentsPage() {
   useEffect(() => {
     loadData();
   }, [categoryFilter]);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void loadData();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleCreateSop = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -388,13 +394,13 @@ export default function DocumentsPage() {
         />
         <KPICard
           label="CAD / Technical Files"
-          value={documents.length + 4}
+          value={documents.length}
           subtext="STEP, STL, & drawing drawings"
           icon={FileCode2}
         />
         <KPICard
           label="Standardization Index"
-          value="100%"
+          value={sops.length > 0 ? `${Math.round((sops.filter((s: any) => s.status === 'ACTIVE' || s.status === 'APPROVED').length / sops.length) * 100)}%` : "0%"}
           subtext="Process coverage across farm"
           icon={ShieldCheck}
         />

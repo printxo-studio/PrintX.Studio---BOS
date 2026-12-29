@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { safeFloat, handlePrismaError } from '@/lib/api-helpers';
+import { createNotificationSafe, invalidateNotificationSyncCache } from '@/lib/notifications';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(
   request: Request,
@@ -13,7 +17,7 @@ export async function GET(
     if (!item) return NextResponse.json({ error: 'Item not found' }, { status: 404 });
     return NextResponse.json(item);
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to fetch inventory item' }, { status: 500 });
+    return handlePrismaError(error, 'Failed to fetch inventory item');
   }
 }
 
@@ -29,15 +33,20 @@ export async function PATCH(
     let newQuantity = current.quantity;
 
     if (body.action === 'ADJUST') {
-      // Delta adjustment: positive to add, negative to consume
-      const delta = parseFloat(body.delta) || 0;
+      const delta = safeFloat(body.delta, 0);
       newQuantity = Math.max(0, current.quantity + delta);
     } else if (body.quantity !== undefined) {
-      newQuantity = Math.max(0, parseFloat(body.quantity));
+      newQuantity = Math.max(0, safeFloat(body.quantity, current.quantity));
     }
 
-    const reorderLevel = body.reorderLevel !== undefined ? parseFloat(body.reorderLevel) : current.reorderLevel;
-    const unitCost = body.unitCost !== undefined ? parseFloat(body.unitCost) : current.unitCost;
+    const reorderLevel =
+      body.reorderLevel !== undefined
+        ? Math.max(0, safeFloat(body.reorderLevel, current.reorderLevel))
+        : current.reorderLevel;
+    const unitCost =
+      body.unitCost !== undefined
+        ? Math.max(0, safeFloat(body.unitCost, current.unitCost))
+        : current.unitCost;
 
     let computedStatus = 'IN_STOCK';
     if (newQuantity <= 0) computedStatus = 'OUT_OF_STOCK';
@@ -62,23 +71,24 @@ export async function PATCH(
       include: { supplier: true },
     });
 
-    // Alert notification if stock fell to low or critical
-    if ((computedStatus === 'LOW_STOCK' || computedStatus === 'CRITICAL' || computedStatus === 'OUT_OF_STOCK') && current.status === 'IN_STOCK') {
-      await db.notification.create({
-        data: {
-          type: 'LOW_STOCK',
-          title: `Low Stock: ${updated.itemName}`,
-          message: `${updated.itemName} reached ${updated.quantity} ${updated.unit}. Reorder threshold is ${updated.reorderLevel}.`,
-          entityType: 'InventoryItem',
-          entityId: updated.id,
-        },
+    if (
+      (computedStatus === 'LOW_STOCK' || computedStatus === 'CRITICAL' || computedStatus === 'OUT_OF_STOCK') &&
+      computedStatus !== current.status
+    ) {
+      await createNotificationSafe({
+        type: 'LOW_STOCK',
+        entityType: 'InventoryItem',
+        entityId: updated.id,
+        title: computedStatus === 'OUT_OF_STOCK' ? `Out of Stock: ${updated.itemName}` : `Low Stock: ${updated.itemName}`,
+        message: `${updated.itemName} reached ${updated.quantity} ${updated.unit}. Reorder threshold is ${updated.reorderLevel}.`,
+        deduplicateUnread: true,
       });
     }
+    invalidateNotificationSyncCache();
 
     return NextResponse.json(updated);
   } catch (error) {
-    console.error('Inventory PATCH error:', error);
-    return NextResponse.json({ error: 'Failed to update inventory item' }, { status: 500 });
+    return handlePrismaError(error, 'Failed to update inventory item');
   }
 }
 
@@ -88,8 +98,9 @@ export async function DELETE(
 ) {
   try {
     await db.inventoryItem.delete({ where: { id: params.id } });
+    invalidateNotificationSyncCache();
     return NextResponse.json({ success: true });
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to delete inventory item' }, { status: 500 });
+    return handlePrismaError(error, 'Failed to delete inventory item');
   }
 }

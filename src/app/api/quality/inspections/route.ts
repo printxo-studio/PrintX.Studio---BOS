@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { safeFloat, nextSequentialCode, handlePrismaError } from '@/lib/api-helpers';
+import { createNotificationSafe, invalidateNotificationSyncCache } from '@/lib/notifications';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
@@ -24,8 +28,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json(inspections);
   } catch (error) {
-    console.error('Quality inspections GET error:', error);
-    return NextResponse.json({ error: 'Failed to fetch inspections' }, { status: 500 });
+    return handlePrismaError(error, 'Failed to fetch inspections');
   }
 }
 
@@ -33,62 +36,93 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
 
-    const count = await db.qualityInspection.count();
-    const qcCode = body.qcCode || `QC-2026-${String(count + 1).padStart(4, '0')}`;
+    const qcCode =
+      body.qcCode ||
+      (await nextSequentialCode({
+        findExisting: () => db.qualityInspection.findMany({ select: { qcCode: true } }),
+        field: 'qcCode',
+        prefix: 'QC',
+        pad: 4,
+        includeYear: true,
+      }));
 
-    const newInspection = await db.qualityInspection.create({
-      data: {
-        qcCode,
-        orderId: body.orderId || null,
-        productId: body.productId || null,
-        printJobId: body.printJobId || null,
-        inspector: body.inspector || 'PrintXO Quality Inspector',
-        inspectionStage: body.inspectionStage || 'FINAL',
-        specification: body.specification || 'Dimensional Accuracy & Interlayer Bonding',
-        requiredValue: body.requiredValue || null,
-        actualValue: body.actualValue || null,
-        tolerance: body.tolerance || '±0.1mm',
-        result: body.result || 'PASSED',
-        severity: body.severity || (body.result === 'PASSED' ? 'MINOR' : 'MAJOR'),
-        defectType: body.result === 'FAILED' ? (body.defectType || 'DIMENSIONAL') : null,
-        rootCause: body.rootCause || null,
-        correctiveAction: body.correctiveAction || null,
-        preventiveAction: body.preventiveAction || null,
-        reworkRequired: Boolean(body.reworkRequired),
-        reprintRequired: Boolean(body.reprintRequired),
-        notes: body.notes || null,
-      },
-      include: {
-        order: true,
-        product: true,
-        printJob: true,
-      },
-    });
+    const result = body.result || 'PASSED';
+    const defectType = result === 'FAILED' ? body.defectType || 'DIMENSIONAL' : null;
+    const severity = body.severity || (result === 'PASSED' ? 'MINOR' : 'MAJOR');
 
-    // If print job is linked and QC failed, update job qcStatus
-    if (body.printJobId) {
-      await db.printJob.update({
-        where: { id: body.printJobId },
-        data: { qcStatus: body.result },
-      });
-    }
-
-    // Auto-create Defect record if failed
-    if (body.result === 'FAILED' && body.defectType) {
-      await db.defect.create({
+    const newInspection = await db.$transaction(async (tx) => {
+      const created = await tx.qualityInspection.create({
         data: {
-          inspectionId: newInspection.id,
-          defectType: body.defectType,
-          description: body.rootCause || `Failed QC inspection: ${body.specification}`,
-          severity: body.severity || 'MAJOR',
-          costImpact: parseFloat(body.costImpact) || 450,
+          qcCode,
+          orderId: body.orderId || null,
+          productId: body.productId || null,
+          printJobId: body.printJobId || null,
+          inspector: body.inspector || 'LAYERS 3D Quality Inspector',
+          inspectionStage: body.inspectionStage || 'FINAL',
+          specification: body.specification || 'Dimensional Accuracy & Interlayer Bonding',
+          requiredValue: body.requiredValue || null,
+          actualValue: body.actualValue || null,
+          tolerance: body.tolerance || '±0.1mm',
+          result,
+          severity,
+          defectType,
+          rootCause: body.rootCause || null,
+          correctiveAction: body.correctiveAction || null,
+          preventiveAction: body.preventiveAction || null,
+          reworkRequired: Boolean(body.reworkRequired),
+          reprintRequired: Boolean(body.reprintRequired),
+          notes: body.notes || null,
+        },
+        include: {
+          order: true,
+          product: true,
+          printJob: true,
         },
       });
+
+      if (body.printJobId) {
+        await tx.printJob.update({
+          where: { id: body.printJobId },
+          data: { qcStatus: result },
+        });
+      }
+
+      if (body.orderId) {
+        await tx.order.update({
+          where: { id: body.orderId },
+          data: { qcStatus: result },
+        });
+      }
+
+      if (result === 'FAILED' && defectType) {
+        await tx.defect.create({
+          data: {
+            inspectionId: created.id,
+            defectType,
+            description: body.rootCause || `Failed QC inspection: ${created.specification}`,
+            severity,
+            costImpact: Math.max(0, safeFloat(body.costImpact, 450)),
+          },
+        });
+      }
+
+      return created;
+    });
+
+    if (result === 'FAILED' || result === 'REWORK_REQUIRED') {
+      await createNotificationSafe({
+        type: 'QC_FAILURE',
+        entityType: 'QualityInspection',
+        entityId: newInspection.id,
+        title: `QC ${result.replace(/_/g, ' ')}: ${newInspection.qcCode}`,
+        message: `${(defectType || 'Quality variance').replace(/_/g, ' ')} — ${newInspection.specification}.`,
+        deduplicateUnread: true,
+      });
     }
+    invalidateNotificationSyncCache();
 
     return NextResponse.json(newInspection, { status: 201 });
   } catch (error) {
-    console.error('Quality inspection POST error:', error);
-    return NextResponse.json({ error: 'Failed to create quality inspection' }, { status: 500 });
+    return handlePrismaError(error, 'Failed to create quality inspection');
   }
 }

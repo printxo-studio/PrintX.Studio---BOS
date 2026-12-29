@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -116,13 +117,13 @@ export default function QualityTqmPage() {
     setLoading(true);
     try {
       const [qcRes, defRes, cmpRes, capaRes, ordRes, prodRes, custRes] = await Promise.all([
-        fetch('/api/quality/inspections'),
-        fetch('/api/quality/defects'),
-        fetch('/api/quality/complaints'),
-        fetch('/api/quality/capa'),
-        fetch('/api/orders'),
-        fetch('/api/products'),
-        fetch('/api/crm/customers'),
+        fetch('/api/quality/inspections', { cache: 'no-store' }),
+        fetch('/api/quality/defects', { cache: 'no-store' }),
+        fetch('/api/quality/complaints', { cache: 'no-store' }),
+        fetch('/api/quality/capa', { cache: 'no-store' }),
+        fetch('/api/orders', { cache: 'no-store' }),
+        fetch('/api/products', { cache: 'no-store' }),
+        fetch('/api/crm/customers', { cache: 'no-store' }),
       ]);
 
       if (qcRes.ok) setInspections(await qcRes.json());
@@ -148,6 +149,11 @@ export default function QualityTqmPage() {
   useEffect(() => {
     loadAllData();
   }, []);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void loadAllData();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleCreateQc = async (e: React.FormEvent) => {
     e.preventDefault();

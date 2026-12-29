@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 
+export const dynamic = 'force-dynamic';
+
 const OAUTH_STATE_COOKIE = 'layers3d_google_oauth_state';
 
 export async function GET(request: Request) {

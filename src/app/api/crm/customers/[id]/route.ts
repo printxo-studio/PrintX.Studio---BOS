@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { safeFloat, handlePrismaError } from '@/lib/api-helpers';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(
   request: Request,
@@ -37,15 +40,18 @@ export async function GET(
       return NextResponse.json({ error: 'Customer not found' }, { status: 404 });
     }
 
-    // Auto-calculate customer commercial metrics (Section 8)
     const totalOrders = customer.orders.length;
     const totalRevenue = customer.invoices
-      .filter((inv) => inv.status !== 'CANCELLED')
-      .reduce((sum, inv) => sum + inv.grandTotal, 0);
-    const averageOrderValue = totalOrders > 0 ? Math.round(totalRevenue / totalOrders) : 0;
+      .filter((inv) => inv.status !== 'CANCELLED' && inv.status !== 'DRAFT')
+      .reduce((sum, inv) => sum + (inv.grandTotal || 0), 0);
+    const activeOrders = customer.orders.filter((o) => o.overallStatus !== 'CANCELLED');
+    const averageOrderValue =
+      activeOrders.length > 0
+        ? Math.round(activeOrders.reduce((s, o) => s + (o.totalAmount || 0), 0) / activeOrders.length)
+        : 0;
     const outstandingBalance = customer.invoices
-      .filter((inv) => inv.status === 'ISSUED' || inv.status === 'PARTIALLY_PAID')
-      .reduce((sum, inv) => sum + inv.balanceDue, 0);
+      .filter((inv) => ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'].includes(inv.status))
+      .reduce((sum, inv) => sum + Math.max(0, inv.balanceDue || 0), 0);
 
     return NextResponse.json({
       ...customer,
@@ -57,8 +63,7 @@ export async function GET(
       },
     });
   } catch (error) {
-    console.error('Customer detail API error:', error);
-    return NextResponse.json({ error: 'Failed to fetch customer' }, { status: 500 });
+    return handlePrismaError(error, 'Failed to fetch customer');
   }
 }
 
@@ -79,16 +84,17 @@ export async function PATCH(
         ...(body.address !== undefined && { address: body.address }),
         ...(body.city !== undefined && { city: body.city }),
         ...(body.state !== undefined && { state: body.state }),
+        ...(body.country !== undefined && { country: body.country }),
         ...(body.pincode !== undefined && { pincode: body.pincode }),
         ...(body.customerType && { customerType: body.customerType }),
         ...(body.status && { status: body.status }),
-        ...(body.rating !== undefined && { rating: parseFloat(body.rating) }),
+        ...(body.rating !== undefined && { rating: safeFloat(body.rating, 5) }),
         ...(body.notes !== undefined && { notes: body.notes }),
       },
     });
     return NextResponse.json(updated);
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to update customer' }, { status: 500 });
+    return handlePrismaError(error, 'Failed to update customer');
   }
 }
 
@@ -100,6 +106,6 @@ export async function DELETE(
     await db.customer.delete({ where: { id: params.id } });
     return NextResponse.json({ success: true });
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to delete customer' }, { status: 500 });
+    return handlePrismaError(error, 'Failed to delete customer');
   }
 }

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getSystemSettings } from '@/lib/settings';
+import { nextSequentialCode, handlePrismaError } from '@/lib/api-helpers';
+import { invalidateNotificationSyncCache } from '@/lib/notifications';
 
 export async function POST(
   request: Request,
@@ -12,6 +14,10 @@ export async function POST(
       include: {
         items: true,
         customer: true,
+        invoices: {
+          where: { status: { not: 'CANCELLED' } },
+          orderBy: { createdAt: 'desc' },
+        },
       },
     });
 
@@ -19,16 +25,39 @@ export async function POST(
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
 
-    const count = await db.invoice.count();
-    const invoiceNumber = `INV-2026-${String(count + 1).padStart(4, '0')}`;
+    // Prevent duplicate active invoice creation
+    if (order.invoices.length > 0) {
+      return NextResponse.json(order.invoices[0], { status: 200 });
+    }
+
+    const invoiceNumber = await nextSequentialCode({
+      findExisting: () => db.invoice.findMany({ select: { invoiceNumber: true } }),
+      field: 'invoiceNumber',
+      prefix: 'INV',
+      pad: 4,
+      includeYear: true,
+    });
 
     const sysSettings = await getSystemSettings();
-    // GST Breakdown: Intra-state (Karnataka) = CGST 9% + SGST 9%, Inter-state = IGST 18%
+    const gstEnabled = Boolean(sysSettings.gstEnabled);
     const isIntraState = !order.customer.state || order.customer.state.toLowerCase() === 'karnataka';
-    const totalTax = sysSettings.gstEnabled ? order.taxAmount : 0;
-    const cgstAmount = sysSettings.gstEnabled && isIntraState ? Math.round(totalTax / 2) : 0;
-    const sgstAmount = sysSettings.gstEnabled && isIntraState ? totalTax - cgstAmount : 0;
-    const igstAmount = sysSettings.gstEnabled && !isIntraState ? totalTax : 0;
+
+    const subtotal = order.subtotal || 0;
+    const discountTotal = order.discountTotal || 0;
+    const taxableAmount = Math.max(0, subtotal - discountTotal);
+    const shippingAmount = order.shippingCost || 0;
+
+    // Recalculate grandTotal accurately when GST is disabled!
+    const totalTax = gstEnabled ? Math.max(0, order.taxAmount || 0) : 0;
+    const cgstAmount = gstEnabled && isIntraState ? Math.round(totalTax / 2) : 0;
+    const sgstAmount = gstEnabled && isIntraState ? totalTax - cgstAmount : 0;
+    const igstAmount = gstEnabled && !isIntraState ? totalTax : 0;
+    const grandTotal = Math.round((taxableAmount + totalTax + shippingAmount) * 100) / 100;
+
+    const amountPaid = order.paymentStatus === 'PAID' ? grandTotal : 0;
+    const balanceDue = Math.max(0, Math.round((grandTotal - amountPaid) * 100) / 100);
+    const status =
+      balanceDue <= 0 ? 'PAID' : amountPaid > 0 ? 'PARTIALLY_PAID' : 'ISSUED';
 
     const newInvoice = await db.invoice.create({
       data: {
@@ -39,18 +68,18 @@ export async function POST(
         shippingAddress: order.shippingAddress || null,
         gstin: order.customer.gstin || null,
         invoiceDate: new Date(),
-        dueDate: new Date(Date.now() + 15 * 86400000), // Net 15 days default
-        subtotal: order.subtotal,
-        discountTotal: order.discountTotal,
-        taxableAmount: order.subtotal - order.discountTotal,
+        dueDate: new Date(Date.now() + 15 * 86400000),
+        subtotal,
+        discountTotal,
+        taxableAmount,
         cgstAmount,
         sgstAmount,
         igstAmount,
-        shippingAmount: order.shippingCost,
-        grandTotal: order.totalAmount,
-        amountPaid: order.paymentStatus === 'PAID' ? order.totalAmount : 0,
-        balanceDue: order.paymentStatus === 'PAID' ? 0 : order.totalAmount,
-        status: order.paymentStatus === 'PAID' ? 'PAID' : 'ISSUED',
+        shippingAmount,
+        grandTotal,
+        amountPaid,
+        balanceDue,
+        status,
         items: {
           create: order.items.map((item) => ({
             description: item.name + (item.sku ? ` (${item.sku})` : ''),
@@ -58,7 +87,7 @@ export async function POST(
             quantity: item.quantity,
             rate: item.unitPrice,
             discount: item.discount,
-            taxRate: item.taxRate,
+            taxRate: gstEnabled ? item.taxRate : 0,
             amount: item.lineTotal,
           })),
         },
@@ -69,9 +98,9 @@ export async function POST(
       },
     });
 
+    invalidateNotificationSyncCache();
     return NextResponse.json(newInvoice, { status: 201 });
   } catch (error) {
-    console.error('Invoice generation error:', error);
-    return NextResponse.json({ error: 'Failed to generate invoice' }, { status: 500 });
+    return handlePrismaError(error, 'Failed to generate invoice');
   }
 }

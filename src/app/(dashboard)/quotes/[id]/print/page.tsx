@@ -42,6 +42,8 @@ export default function QuotePrintPage() {
         setHasCustomSig(Boolean(sigData.hasCustomOverride));
       }
       setLoading(false);
+    }).catch(() => {
+      setLoading(false);
     });
   }, [params.id]);
 
@@ -51,7 +53,11 @@ export default function QuotePrintPage() {
   const isGst = settings ? settings.gstEnabled : false;
   const cgst = isGst ? Math.round(quote.taxAmount / 2) : 0;
   const sgst = isGst ? quote.taxAmount - cgst : 0;
-  const grandTotal = isGst ? quote.grandTotal : (quote.subtotal + (quote.packagingCost || 0) + (quote.shippingCost || 0));
+  const nonGstTotal = Math.max(
+    0,
+    (quote.subtotal || 0) - (quote.discountTotal || 0) + (quote.packagingCost || 0) + (quote.shippingCost || 0)
+  );
+  const grandTotal = isGst ? quote.grandTotal : nonGstTotal;
 
   return (
     <div

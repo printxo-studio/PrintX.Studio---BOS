@@ -121,12 +121,18 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
 
   const handleUnlinkOpenAi = async () => {
     setSavingKey(true);
+    setKeyMessage(null);
     try {
       const res = await fetch('/api/ai/config', { method: 'DELETE' });
       if (res.ok) {
         setOpenAiStatus({ linked: false, enabled: false, maskedKey: null, model: 'gpt-4o-mini' });
-        setKeyMessage('OpenAI account unlinked. Switched back to Free Tier.');
+        setKeyMessage('OpenAI account unlinked successfully. Switched back to Free Tier.');
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setKeyMessage(data?.error || 'Failed to unlink OpenAI account.');
       }
+    } catch {
+      setKeyMessage('Network error while unlinking OpenAI.');
     } finally {
       setSavingKey(false);
     }
@@ -139,6 +145,7 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
       const res = await fetch('/api/ai/insights', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
         body: JSON.stringify({ focus: focusId, prompt: customPrompt }),
       });
       const data = await res.json();
@@ -170,7 +177,7 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
 
   if (!isOpen) return null;
 
-  const quotaPct = Math.round((quota.remaining / quota.limit) * 100);
+  const quotaPct = quota.limit > 0 ? Math.min(100, Math.max(0, Math.round((quota.remaining / quota.limit) * 100))) : 0;
   const engineLabel =
     engine === 'openai-linked'
       ? `OpenAI (${activeModel || openAiStatus.model})`
@@ -391,7 +398,7 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
                 <button
                   key={qp.id}
                   type="button"
-                  disabled={loading}
+                  disabled={loading || quota.remaining === 0}
                   onClick={() => runAnalysis(qp.id, qp.prompt)}
                   className="btn btn-secondary btn-sm"
                   style={{ fontSize: 11.5, padding: '5px 11px' }}
@@ -425,7 +432,7 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
               </span>
               <button
                 type="button"
-                disabled={loading}
+                disabled={loading || quota.remaining === 0}
                 onClick={() => runAnalysis('overview', prompt)}
                 className="btn btn-ghost btn-sm"
                 style={{ padding: '3px 7px', fontSize: 11 }}

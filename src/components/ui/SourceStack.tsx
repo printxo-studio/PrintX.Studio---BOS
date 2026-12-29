@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useId, useRef, useEffect, type CSSProperties, type ReactNode } from 'react';
+import Link from 'next/link';
 import { motion, useReducedMotion, AnimatePresence } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -13,10 +14,13 @@ import {
 import styles from './SourceStack.module.css';
 
 export interface Citation {
+  id?: string;
   title: string;
   href: string;
   publisher: string;
   excerpt?: string;
+  meta?: string;
+  isRead?: boolean;
   icon?: ReactNode;
   color?: string;
 }
@@ -25,8 +29,10 @@ export interface SourceStackProps {
   sources?: readonly Citation[];
   defaultOpen?: boolean;
   defaultIndex?: number;
+  collapseOnOutsideClick?: boolean;
   onOpenChange?: (open: boolean) => void;
   onSourceChange?: (index: number, source: Citation) => void;
+  onSourceClick?: (source: Citation) => void;
   label?: string;
   showExcerpt?: boolean;
   newTab?: boolean;
@@ -56,8 +62,10 @@ export default function SourceStack({
   sources = examples,
   defaultOpen = false,
   defaultIndex = 0,
+  collapseOnOutsideClick = true,
   onOpenChange,
   onSourceChange,
+  onSourceClick,
   label = 'Alerts',
   showExcerpt = true,
   newTab = false,
@@ -108,7 +116,7 @@ export default function SourceStack({
   };
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !collapseOnOutsideClick) return;
     const node = ref.current;
     if (!node) return;
     const outside = (e: PointerEvent) => {
@@ -120,7 +128,7 @@ export default function SourceStack({
     const doc = node.ownerDocument;
     doc.addEventListener('pointerdown', outside);
     return () => doc.removeEventListener('pointerdown', outside);
-  }, [open, onOpenChange]);
+  }, [open, collapseOnOutsideClick, onOpenChange]);
 
   if (!selected) return null;
   const closedWidth = size + step * (limit - 1);
@@ -278,49 +286,97 @@ export default function SourceStack({
         >
           <div className={styles.collapseInner}>
             <div className={styles.previewCard}>
-              <a
-                className={styles.previewLink}
-                href={href}
-                target={newTab ? '_blank' : undefined}
-                rel={newTab ? 'noopener noreferrer' : undefined}
-                aria-live="polite"
-              >
-                <AnimatePresence mode="popLayout" initial={false} custom={direction}>
-                  <motion.span
-                    key={index}
-                    className={styles.previewContent}
-                    custom={direction}
-                    initial={{ opacity: 0, x: reduce ? 0 : direction * 26 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit="leave"
-                    variants={{
-                      leave: (dir: number) => ({
-                        opacity: 0,
-                        x: reduce ? 0 : -dir * 22,
-                        pointerEvents: 'none',
-                        transition: { duration: time * 0.36 },
-                      }),
-                    }}
-                    transition={{ ...spring, opacity: fade }}
-                  >
-                    <span className={styles.metaRow}>
-                      <span>{selected.publisher}</span>
-                      <span>
-                        {index + 1} / {count}
+              {href && href.startsWith('/') && !newTab ? (
+                <Link
+                  className={styles.previewLink}
+                  href={href}
+                  aria-live="polite"
+                  onClick={() => onSourceClick?.(selected)}
+                >
+                  <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+                    <motion.span
+                      key={index}
+                      className={styles.previewContent}
+                      custom={direction}
+                      initial={{ opacity: 0, x: reduce ? 0 : direction * 26 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit="leave"
+                      variants={{
+                        leave: (dir: number) => ({
+                          opacity: 0,
+                          x: reduce ? 0 : -dir * 22,
+                          pointerEvents: 'none',
+                          transition: { duration: time * 0.36 },
+                        }),
+                      }}
+                      transition={{ ...spring, opacity: fade }}
+                    >
+                      <span className={styles.metaRow}>
+                        <span>{selected.publisher}</span>
+                        <span>
+                          {selected.meta ? `${selected.meta} · ` : ''}
+                          {index + 1} / {count}
+                        </span>
                       </span>
-                    </span>
-                    <span className={styles.titleRow}>
-                      <span>{selected.title}</span>
-                      <span className={styles.arrowIcon}>
-                        <HugeiconsIcon icon={ArrowUpRight01Icon} size={17} strokeWidth={1.9} aria-hidden="true" />
+                      <span className={styles.titleRow}>
+                        <span>{selected.title}</span>
+                        <span className={styles.arrowIcon}>
+                          <HugeiconsIcon icon={ArrowUpRight01Icon} size={17} strokeWidth={1.9} aria-hidden="true" />
+                        </span>
                       </span>
-                    </span>
-                    {showExcerpt && selected.excerpt && (
-                      <span className={styles.excerpt}>{selected.excerpt}</span>
-                    )}
-                  </motion.span>
-                </AnimatePresence>
-              </a>
+                      {showExcerpt && selected.excerpt && (
+                        <span className={styles.excerpt}>{selected.excerpt}</span>
+                      )}
+                    </motion.span>
+                  </AnimatePresence>
+                </Link>
+              ) : (
+                <a
+                  className={styles.previewLink}
+                  href={href}
+                  target={newTab ? '_blank' : undefined}
+                  rel={newTab ? 'noopener noreferrer' : undefined}
+                  aria-live="polite"
+                  onClick={() => onSourceClick?.(selected)}
+                >
+                  <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+                    <motion.span
+                      key={index}
+                      className={styles.previewContent}
+                      custom={direction}
+                      initial={{ opacity: 0, x: reduce ? 0 : direction * 26 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit="leave"
+                      variants={{
+                        leave: (dir: number) => ({
+                          opacity: 0,
+                          x: reduce ? 0 : -dir * 22,
+                          pointerEvents: 'none',
+                          transition: { duration: time * 0.36 },
+                        }),
+                      }}
+                      transition={{ ...spring, opacity: fade }}
+                    >
+                      <span className={styles.metaRow}>
+                        <span>{selected.publisher}</span>
+                        <span>
+                          {selected.meta ? `${selected.meta} · ` : ''}
+                          {index + 1} / {count}
+                        </span>
+                      </span>
+                      <span className={styles.titleRow}>
+                        <span>{selected.title}</span>
+                        <span className={styles.arrowIcon}>
+                          <HugeiconsIcon icon={ArrowUpRight01Icon} size={17} strokeWidth={1.9} aria-hidden="true" />
+                        </span>
+                      </span>
+                      {showExcerpt && selected.excerpt && (
+                        <span className={styles.excerpt}>{selected.excerpt}</span>
+                      )}
+                    </motion.span>
+                  </AnimatePresence>
+                </a>
+              )}
             </div>
           </div>
         </motion.div>

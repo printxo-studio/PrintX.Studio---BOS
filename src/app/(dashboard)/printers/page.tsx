@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -62,7 +63,7 @@ export default function PrinterFarmPage() {
   const loadPrinters = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/printers');
+      const res = await fetch('/api/printers', { cache: 'no-store' });
       if (res.ok) setPrinters(await res.json());
     } catch (err) {
       console.error(err);
@@ -74,6 +75,11 @@ export default function PrinterFarmPage() {
   useEffect(() => {
     loadPrinters();
   }, []);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void loadPrinters();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleCreatePrinter = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -136,8 +142,6 @@ export default function PrinterFarmPage() {
       status: printer.status || 'AVAILABLE',
       nozzleSize: printer.nozzleSize || 0.4,
       nozzleType: printer.nozzleType || 'Hardened Steel',
-      hourlyCostRate: printer.hourlyCostRate || 65,
-      ipAddress: printer.ipAddress || '',
       notes: printer.notes || '',
     });
     setIsEditPrinterOpen(true);
@@ -397,10 +401,20 @@ export default function PrinterFarmPage() {
                       Spool: {currentJob.filamentSpool?.brand} {currentJob.filamentSpool?.material} ({currentJob.filamentSpool?.color})
                     </div>
                   </div>
-                ) : (
+                ) : prt.status === 'AVAILABLE' ? (
                   <div style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--status-success)' }} />
-                    Idle / Bed Cleared & Ready for Next Job
+                    Idle / Bed Cleared &amp; Ready for Next Job
+                  </div>
+                ) : prt.status === 'MAINTENANCE' || prt.status === 'CALIBRATION' ? (
+                  <div style={{ color: 'var(--status-warning)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--status-warning)' }} />
+                    {prt.status === 'CALIBRATION' ? 'Calibration in progress' : 'Under maintenance / service'}
+                  </div>
+                ) : (
+                  <div style={{ color: 'var(--status-danger)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--status-danger)' }} />
+                    {prt.status === 'ERROR' ? 'Error — attention required' : 'Machine offline'}
                   </div>
                 )}
               </div>
@@ -697,7 +711,7 @@ export default function PrinterFarmPage() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
             <div className="form-group">
               <label className="form-label">Nozzle Size (mm)</label>
               <input
@@ -717,27 +731,6 @@ export default function PrinterFarmPage() {
                 onChange={(e) => setEditPrinterForm({ ...editPrinterForm, nozzleType: e.target.value })}
               />
             </div>
-            <div className="form-group">
-              <label className="form-label">Hourly Rate (₹/h)</label>
-              <input
-                type="number"
-                step="1"
-                className="form-control"
-                value={editPrinterForm.hourlyCostRate || ''}
-                onChange={(e) => setEditPrinterForm({ ...editPrinterForm, hourlyCostRate: parseFloat(e.target.value) || 65 })}
-              />
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">IP Address / Webhook</label>
-            <input
-              type="text"
-              className="form-control"
-              value={editPrinterForm.ipAddress || ''}
-              onChange={(e) => setEditPrinterForm({ ...editPrinterForm, ipAddress: e.target.value })}
-              placeholder="e.g. 192.168.1.55"
-            />
           </div>
 
           <div className="form-group">

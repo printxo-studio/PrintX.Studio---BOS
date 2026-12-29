@@ -20,10 +20,18 @@ export async function GET(request: Request) {
 
     const now = new Date();
     let startDate: Date;
-    let endDate = endDateParam ? new Date(endDateParam) : new Date();
+    let endDate = new Date(now);
+    if (endDateParam) {
+      const parsedEnd = new Date(endDateParam);
+      if (!Number.isNaN(parsedEnd.getTime())) {
+        parsedEnd.setHours(23, 59, 59, 999);
+        endDate = parsedEnd;
+      }
+    }
 
     if (startDateParam) {
-      startDate = new Date(startDateParam);
+      const parsedStart = new Date(startDateParam);
+      startDate = Number.isNaN(parsedStart.getTime()) ? new Date() : parsedStart;
     } else {
       startDate = new Date();
       if (reportType === 'DAILY') {
@@ -93,7 +101,7 @@ export async function GET(request: Request) {
     // ==========================================
     // Aggregations
     // ==========================================
-    const nonCancelledInvoices = invoices.filter((i) => i.status !== 'CANCELLED');
+    const nonCancelledInvoices = invoices.filter((i) => i.status !== 'CANCELLED' && i.status !== 'DRAFT');
     const totalRevenue = nonCancelledInvoices.reduce((acc, i) => acc + i.grandTotal, 0);
     const taxableAmount = nonCancelledInvoices.reduce((acc, i) => acc + i.taxableAmount, 0);
     const totalGst = nonCancelledInvoices.reduce(

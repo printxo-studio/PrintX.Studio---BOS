@@ -94,19 +94,25 @@ export async function GET(request: Request) {
     // ==========================================
     // 1. COMMERCIAL & REVENUE METRICS
     // ==========================================
-    const nonCancelledInvoices = invoices.filter((i) => i.status !== 'CANCELLED');
+    const nonCancelledInvoices = invoices.filter((i) => i.status !== 'CANCELLED' && i.status !== 'DRAFT');
     const totalRevenue = nonCancelledInvoices.reduce((acc, i) => acc + i.grandTotal, 0);
     const totalTaxCollected = nonCancelledInvoices.reduce(
       (acc, i) => acc + (i.cgstAmount + i.sgstAmount + i.igstAmount),
       0
     );
     const totalPaid = payments.filter((p) => p.status === 'CONFIRMED').reduce((acc, p) => acc + p.amount, 0);
-    const totalReceivables = Math.max(0, totalRevenue - totalPaid);
+    const totalReceivables = nonCancelledInvoices
+      .filter((i) => ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'].includes(i.status))
+      .reduce((acc, i) => acc + Math.max(0, i.balanceDue || 0), 0);
 
     const totalExpenses = expenses.reduce((acc, e) => acc + e.amount, 0);
     const netOperatingProfit = calculateProfit(totalRevenue, totalExpenses);
     const profitMarginPct = calculateMargin(netOperatingProfit, totalRevenue);
-    const averageOrderValue = orders.length > 0 ? Math.round(totalRevenue / orders.length) : 0;
+    const activeOrdersForAov = orders.filter((o) => o.overallStatus !== 'CANCELLED');
+    const averageOrderValue =
+      activeOrdersForAov.length > 0
+        ? Math.round(activeOrdersForAov.reduce((acc, o) => acc + (o.totalAmount || 0), 0) / activeOrdersForAov.length)
+        : 0;
 
     // Quote conversion metrics
     const totalQuotesCount = quotes.length;
@@ -118,32 +124,40 @@ export async function GET(request: Request) {
       .filter((q) => ['DRAFT', 'SENT', 'VIEWED', 'NEGOTIATION'].includes(q.status))
       .reduce((acc, q) => acc + q.grandTotal, 0);
 
-    // Monthly / Periodic Revenue Breakdown
-    const monthlyRevenueMap: Record<string, { label: string; revenue: number; expenses: number; profit: number }> = {};
+    // Monthly / Periodic Revenue Breakdown (chronologically sorted)
+    const monthlyRevenueMap: Record<string, { label: string; sortKey: number; revenue: number; expenses: number; profit: number }> = {};
     const monthFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', year: '2-digit' });
 
-    nonCancelledInvoices.forEach((inv) => {
-      const key = monthFormatter.format(new Date(inv.invoiceDate));
+    const ensureBucket = (dateVal: Date | string) => {
+      const d = new Date(dateVal);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       if (!monthlyRevenueMap[key]) {
-        monthlyRevenueMap[key] = { label: key, revenue: 0, expenses: 0, profit: 0 };
+        monthlyRevenueMap[key] = {
+          label: monthFormatter.format(d),
+          sortKey: d.getFullYear() * 100 + d.getMonth(),
+          revenue: 0,
+          expenses: 0,
+          profit: 0,
+        };
       }
-      monthlyRevenueMap[key].revenue += inv.grandTotal;
+      return monthlyRevenueMap[key];
+    };
+
+    nonCancelledInvoices.forEach((inv) => {
+      ensureBucket(inv.invoiceDate).revenue += inv.grandTotal;
     });
 
     expenses.forEach((exp) => {
-      const key = monthFormatter.format(new Date(exp.expenseDate));
-      if (!monthlyRevenueMap[key]) {
-        monthlyRevenueMap[key] = { label: key, revenue: 0, expenses: 0, profit: 0 };
-      }
-      monthlyRevenueMap[key].expenses += exp.amount;
+      ensureBucket(exp.expenseDate).expenses += exp.amount;
     });
 
     Object.values(monthlyRevenueMap).forEach((item) => {
       item.profit = item.revenue - item.expenses;
     });
 
-    // Fallback if sparse data
-    const monthlyRevenueData = Object.values(monthlyRevenueMap);
+    const monthlyRevenueData = Object.values(monthlyRevenueMap)
+      .sort((a, b) => a.sortKey - b.sortKey)
+      .map(({ sortKey: _sk, ...rest }) => rest);
     if (monthlyRevenueData.length === 0) {
       monthlyRevenueData.push({
         label: monthFormatter.format(now),

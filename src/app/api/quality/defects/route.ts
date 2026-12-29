@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { DEFECT_CATALOG } from '@/lib/constants';
+import { handlePrismaError } from '@/lib/api-helpers';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
@@ -16,35 +19,41 @@ export async function GET() {
       },
     });
 
-    // Also get all failed inspections with defectType
     const failedInspections = await db.qualityInspection.findMany({
       where: { result: 'FAILED', defectType: { not: null } },
-      include: { product: true, printJob: { include: { printer: true } } },
+      include: { product: true, printJob: { include: { printer: true } }, defects: true },
     });
 
-    // Calculate Pareto breakdown
     const typeMap: Record<string, { count: number; totalCost: number; severity: Record<string, number> }> = {};
-
     DEFECT_CATALOG.forEach((d) => {
       typeMap[d.id] = { count: 0, totalCost: 0, severity: { MINOR: 0, MAJOR: 0, CRITICAL: 0 } };
     });
 
+    // Track inspections that already have explicit Defect rows so we NEVER double-count cost!
+    const inspectionsWithDefectRows = new Set<string>();
+    defects.forEach((d) => {
+      if (d.inspectionId) inspectionsWithDefectRows.add(d.inspectionId);
+      const type = d.defectType || 'OTHER';
+      if (!typeMap[type]) {
+        typeMap[type] = { count: 0, totalCost: 0, severity: { MINOR: 0, MAJOR: 0, CRITICAL: 0 } };
+      }
+      typeMap[type].count += 1;
+      typeMap[type].totalCost += d.costImpact || 0;
+      const sev = d.severity || 'MAJOR';
+      typeMap[type].severity[sev] = (typeMap[type].severity[sev] || 0) + 1;
+    });
+
+    // Add failed inspections that have no child Defect rows
     failedInspections.forEach((fi) => {
+      if (inspectionsWithDefectRows.has(fi.id)) return;
       const type = fi.defectType || 'OTHER';
       if (!typeMap[type]) {
         typeMap[type] = { count: 0, totalCost: 0, severity: { MINOR: 0, MAJOR: 0, CRITICAL: 0 } };
       }
       typeMap[type].count += 1;
-      typeMap[type].totalCost += 450; // default estimated rework/reprint cost
+      typeMap[type].totalCost += 450; // estimated rework cost when no Defect cost recorded
       const sev = fi.severity || 'MAJOR';
       typeMap[type].severity[sev] = (typeMap[type].severity[sev] || 0) + 1;
-    });
-
-    defects.forEach((d) => {
-      if (!typeMap[d.defectType]) {
-        typeMap[d.defectType] = { count: 0, totalCost: 0, severity: { MINOR: 0, MAJOR: 0, CRITICAL: 0 } };
-      }
-      typeMap[d.defectType].totalCost += d.costImpact;
     });
 
     const totalDefects = Object.values(typeMap).reduce((acc, curr) => acc + curr.count, 0);
@@ -71,7 +80,6 @@ export async function GET() {
       totalScrapCost: paretoData.reduce((sum, p) => sum + p.totalCost, 0),
     });
   } catch (error) {
-    console.error('Defects GET error:', error);
-    return NextResponse.json({ error: 'Failed to fetch defect analytics' }, { status: 500 });
+    return handlePrismaError(error, 'Failed to fetch defect analytics');
   }
 }

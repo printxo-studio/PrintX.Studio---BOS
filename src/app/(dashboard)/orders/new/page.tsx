@@ -203,7 +203,7 @@ function NewOrderWizard() {
                     onChange={(e) => setPriority(e.target.value)}
                   >
                     <option value="LOW">Low</option>
-                    <option value="NORMAL">Normal</option>
+                    <option value="MEDIUM">Normal</option>
                     <option value="HIGH">High Priority</option>
                     <option value="URGENT">Urgent / Rush</option>
                   </select>

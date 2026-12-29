@@ -20,6 +20,7 @@ function NewPrintJobForm() {
   const searchParams = useSearchParams();
   const preselectedOrderId = searchParams.get('orderId') || '';
   const preselectedProductId = searchParams.get('productId') || '';
+  const preselectedPrinterId = searchParams.get('printerId') || '';
 
   const [orders, setOrders] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
@@ -30,7 +31,7 @@ function NewPrintJobForm() {
   const [formData, setFormData] = useState({
     orderId: preselectedOrderId,
     productId: preselectedProductId,
-    printerId: '',
+    printerId: preselectedPrinterId,
     filamentSpoolId: '',
     quantity: '1',
     estimatedTimeHours: '3.5',
@@ -101,7 +102,7 @@ function NewPrintJobForm() {
   };
 
   const selectedSpool = spools.find((s) => s.id === formData.filamentSpoolId);
-  const estGrams = parseFloat(formData.estimatedFilamentG) || 0;
+  const estGrams = (parseFloat(formData.estimatedFilamentG) || 0) * (Math.max(1, parseInt(formData.quantity, 10) || 1));
   const isInsufficientSpool = selectedSpool && selectedSpool.currentWeightG < estGrams;
 
   return (

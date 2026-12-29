@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -91,8 +92,8 @@ export default function CalibrationsPage() {
     setLoading(true);
     try {
       const [calRes, prtRes] = await Promise.all([
-        fetch(`/api/calibrations?type=${typeFilter}&status=${statusFilter}&printerId=${printerFilter}`),
-        fetch('/api/printers'),
+        fetch(`/api/calibrations?type=${typeFilter}&status=${statusFilter}&printerId=${printerFilter}`, { cache: 'no-store' }),
+        fetch('/api/printers', { cache: 'no-store' }),
       ]);
 
       if (calRes.ok) setCalibrations(await calRes.json());
@@ -113,6 +114,11 @@ export default function CalibrationsPage() {
   useEffect(() => {
     loadData();
   }, [typeFilter, statusFilter, printerFilter]);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void loadData();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleCreateCalibration = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -151,7 +157,7 @@ export default function CalibrationsPage() {
     setEditCalForm({
       id: cal.id,
       calibrationType: cal.calibrationType || 'PRESSURE_ADVANCE',
-      filamentMaterial: cal.material || cal.filamentMaterial || 'PA-CF',
+      material: cal.material || 'PA-CF',
       recommendedValue: cal.recommendedValue || '',
       measuredValue: cal.measuredValue || '',
       result: cal.result || 'PASSED',
@@ -326,8 +332,8 @@ export default function CalibrationsPage() {
         />
         <KPICard
           label="Printers Calibrated"
-          value={printers.length}
-          subtext="Machines with active profiles"
+          value={new Set(calibrations.map((c: any) => c.printerId).filter(Boolean)).size}
+          subtext={`of ${printers.length} machines in farm`}
           icon={Printer}
         />
       </div>
@@ -1140,8 +1146,8 @@ export default function CalibrationsPage() {
               </label>
               <input
                 type="text"
-                value={editCalForm.filamentMaterial || ''}
-                onChange={(e) => setEditCalForm({ ...editCalForm, filamentMaterial: e.target.value })}
+                value={editCalForm.material || ''}
+                onChange={(e) => setEditCalForm({ ...editCalForm, material: e.target.value })}
                 style={{
                   width: '100%',
                   padding: '8px 12px',

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getSystemSettings } from '@/lib/settings';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     const invoices = await db.invoice.findMany({

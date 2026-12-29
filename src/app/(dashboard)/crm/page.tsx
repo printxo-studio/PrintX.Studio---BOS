@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -66,7 +67,7 @@ export default function LeadsPage() {
   const fetchLeads = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/crm/leads');
+      const res = await fetch('/api/crm/leads', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         setLeads(data);
@@ -81,6 +82,11 @@ export default function LeadsPage() {
   useEffect(() => {
     fetchLeads();
   }, []);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void fetchLeads();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleStageChange = async (leadId: string, newStatus: string) => {
     try {
@@ -370,8 +376,10 @@ export default function LeadsPage() {
               { value: 'WEBSITE', label: 'Website' },
               { value: 'REFERRAL', label: 'Referral' },
               { value: 'WHATSAPP', label: 'WhatsApp' },
-              { value: 'INSTAGRAM', label: 'Instagram' },
+              { value: 'SOCIAL', label: 'Instagram / LinkedIn' },
+              { value: 'EXHIBITION', label: 'Exhibition / Expo' },
               { value: 'DIRECT', label: 'Direct' },
+              { value: 'OTHER', label: 'Other' },
             ]}
             ariaLabel="Filter leads by source"
           />

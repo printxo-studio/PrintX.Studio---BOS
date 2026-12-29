@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -75,9 +76,9 @@ export default function TasksPage() {
     setLoading(true);
     try {
       const [tskRes, prtRes, ordRes] = await Promise.all([
-        fetch('/api/tasks'),
-        fetch('/api/printers'),
-        fetch('/api/orders'),
+        fetch('/api/tasks', { cache: 'no-store' }),
+        fetch('/api/printers', { cache: 'no-store' }),
+        fetch('/api/orders', { cache: 'no-store' }),
       ]);
 
       if (tskRes.ok) setTasks(await tskRes.json());
@@ -93,6 +94,11 @@ export default function TasksPage() {
   useEffect(() => {
     loadData();
   }, []);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void loadData();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();

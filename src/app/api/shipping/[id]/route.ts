@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 
+export const dynamic = 'force-dynamic';
+
 async function notifyWebsiteShipment(shipment: any, orderNumber: string) {
   const websiteUrl = process.env.WEBSITE_API_URL || 'http://localhost:3000';
   try {

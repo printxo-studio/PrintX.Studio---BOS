@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -102,8 +103,8 @@ export default function RndPage() {
     setLoading(true);
     try {
       const [expRes, prodRes] = await Promise.all([
-        fetch(`/api/rnd?status=${statusFilter}`),
-        fetch('/api/products'),
+        fetch(`/api/rnd?status=${statusFilter}`, { cache: 'no-store' }),
+        fetch('/api/products', { cache: 'no-store' }),
       ]);
 
       if (expRes.ok) setExperiments(await expRes.json());
@@ -118,6 +119,11 @@ export default function RndPage() {
   useEffect(() => {
     loadData();
   }, [statusFilter]);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void loadData();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleCreateExperiment = async (e: React.FormEvent) => {
     e.preventDefault();

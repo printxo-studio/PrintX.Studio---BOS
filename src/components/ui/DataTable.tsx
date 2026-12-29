@@ -35,6 +35,14 @@ export function DataTable<T extends Record<string, any>>({
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [currentPage, setCurrentPage] = useState(1);
 
+  const extractText = (val: any): string => {
+    if (val === undefined || val === null) return '';
+    if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') return String(val);
+    if (Array.isArray(val)) return val.map(extractText).join(' ');
+    if (typeof val === 'object') return Object.values(val).map(extractText).join(' ');
+    return '';
+  };
+
   // Filter
   const filteredData = useMemo(() => {
     if (!searchTerm.trim()) return data;
@@ -42,14 +50,9 @@ export function DataTable<T extends Record<string, any>>({
 
     return data.filter((item) => {
       if (searchKeys.length > 0) {
-        return searchKeys.some((k) => {
-          const val = item[k];
-          return val !== undefined && val !== null && String(val).toLowerCase().includes(term);
-        });
+        return searchKeys.some((k) => extractText(item[k]).toLowerCase().includes(term));
       }
-      return Object.values(item).some((val) => {
-        return val !== undefined && val !== null && String(val).toLowerCase().includes(term);
-      });
+      return Object.values(item).some((val) => extractText(val).toLowerCase().includes(term));
     });
   }, [data, searchTerm, searchKeys]);
 
@@ -57,22 +60,26 @@ export function DataTable<T extends Record<string, any>>({
   const sortedData = useMemo(() => {
     if (!sortKey) return filteredData;
     return [...filteredData].sort((a, b) => {
-      const aVal = a[sortKey];
-      const bVal = b[sortKey];
-      if (aVal === bVal) return 0;
-      if (aVal === undefined || aVal === null) return 1;
-      if (bVal === undefined || bVal === null) return -1;
+      const aRaw = a[sortKey];
+      const bRaw = b[sortKey];
+      if (aRaw === bRaw) return 0;
+      if (aRaw === undefined || aRaw === null) return 1;
+      if (bRaw === undefined || bRaw === null) return -1;
+      const aVal = typeof aRaw === 'string' ? aRaw.toLowerCase() : aRaw;
+      const bVal = typeof bRaw === 'string' ? bRaw.toLowerCase() : bRaw;
       if (aVal < bVal) return sortOrder === 'asc' ? -1 : 1;
-      return sortOrder === 'asc' ? 1 : -1;
+      if (aVal > bVal) return sortOrder === 'asc' ? 1 : -1;
+      return 0;
     });
   }, [filteredData, sortKey, sortOrder]);
 
-  // Pagination
+  // Pagination (clamp page when filtered data shrinks)
   const totalPages = Math.ceil(sortedData.length / pageSize) || 1;
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
   const paginatedData = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
+    const start = (safePage - 1) * pageSize;
     return sortedData.slice(start, start + pageSize);
-  }, [sortedData, currentPage, pageSize]);
+  }, [sortedData, safePage, pageSize]);
 
   const handleSort = (key: string) => {
     if (sortKey === key) {
@@ -175,26 +182,26 @@ export function DataTable<T extends Record<string, any>>({
         }}
       >
         <div>
-          Showing {sortedData.length > 0 ? (currentPage - 1) * pageSize + 1 : 0} to{' '}
-          {Math.min(currentPage * pageSize, sortedData.length)} of {sortedData.length} records
+          Showing {sortedData.length > 0 ? (safePage - 1) * pageSize + 1 : 0} to{' '}
+          {Math.min(safePage * pageSize, sortedData.length)} of {sortedData.length} records
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button
             className="btn btn-secondary btn-sm"
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-            disabled={currentPage === 1}
-            style={{ opacity: currentPage === 1 ? 0.5 : 1 }}
+            onClick={() => setCurrentPage((p) => Math.max(1, Math.min(p, totalPages) - 1))}
+            disabled={safePage === 1}
+            style={{ opacity: safePage === 1 ? 0.5 : 1 }}
           >
             <ChevronLeft size={14} /> Prev
           </button>
           <span style={{ padding: '0 6px', fontWeight: 600, color: 'var(--text-primary)' }}>
-            {currentPage} / {totalPages}
+            {safePage} / {totalPages}
           </span>
           <button
             className="btn btn-secondary btn-sm"
-            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-            disabled={currentPage === totalPages}
-            style={{ opacity: currentPage === totalPages ? 0.5 : 1 }}
+            onClick={() => setCurrentPage((p) => Math.min(totalPages, Math.min(p, totalPages) + 1))}
+            disabled={safePage === totalPages}
+            style={{ opacity: safePage === totalPages ? 0.5 : 1 }}
           >
             Next <ChevronRight size={14} />
           </button>

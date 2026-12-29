@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -101,7 +102,7 @@ export default function FilamentPage() {
   const loadSpools = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/filament');
+      const res = await fetch('/api/filament', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         setSpools(data);
@@ -116,6 +117,11 @@ export default function FilamentPage() {
   useEffect(() => {
     loadSpools();
   }, []);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void loadSpools();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleCreateSpool = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,11 +184,11 @@ export default function FilamentPage() {
       spoolCode: spool.spoolCode || '',
       brand: spool.brand || '',
       material: spool.material || '',
-      colorName: spool.color || '',
+      color: spool.color || '',
       colorHex: spool.colorHex || '#18181b',
       currentWeightG: spool.currentWeightG || 0,
       initialWeightG: spool.initialWeightG || 1000,
-      costPerSpool: spool.spoolCost || 0,
+      spoolCost: spool.spoolCost || 0,
       status: spool.status || 'ACTIVE',
       dryingStatus: spool.dryingStatus || 'DRIED',
       storageLocation: spool.storageLocation || '',
@@ -382,7 +388,7 @@ export default function FilamentPage() {
                   {(matWeightG / 1000).toFixed(2)} kg
                 </div>
                 <div style={{ height: 6, borderRadius: 999, backgroundColor: 'var(--chart-track)', overflow: 'hidden', marginBottom: 8 }}>
-                  <div style={{ width: `${pct}%`, height: '100%', backgroundColor: pct < 25 ? 'var(--status-warning)' : 'var(--accent-red)', borderRadius: 999 }} />
+                  <div style={{ width: `${Math.min(100, Math.max(0, pct))}%`, height: '100%', backgroundColor: pct < 25 ? 'var(--status-warning)' : 'var(--accent-red)', borderRadius: 999 }} />
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                   {colors.map((hex, i) => (
@@ -1256,8 +1262,8 @@ export default function FilamentPage() {
               </label>
               <input
                 type="text"
-                value={editSpoolForm.colorName || ''}
-                onChange={(e) => setEditSpoolForm({ ...editSpoolForm, colorName: e.target.value })}
+                value={editSpoolForm.color || ''}
+                onChange={(e) => setEditSpoolForm({ ...editSpoolForm, color: e.target.value })}
                 style={{
                   width: '100%',
                   padding: '8px 12px',
@@ -1335,8 +1341,8 @@ export default function FilamentPage() {
               </label>
               <input
                 type="number"
-                value={editSpoolForm.costPerSpool || ''}
-                onChange={(e) => setEditSpoolForm({ ...editSpoolForm, costPerSpool: parseFloat(e.target.value) || 0 })}
+                value={editSpoolForm.spoolCost ?? ''}
+                onChange={(e) => setEditSpoolForm({ ...editSpoolForm, spoolCost: e.target.value === '' ? 0 : parseFloat(e.target.value) })}
                 style={{
                   width: '100%',
                   padding: '8px 12px',

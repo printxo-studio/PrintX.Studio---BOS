@@ -10,7 +10,6 @@ export async function middleware(request: NextRequest) {
   if (
     pathname.startsWith('/_next') ||
     pathname.startsWith('/api/auth') ||
-    pathname.startsWith('/api/invoice') ||
     pathname.startsWith('/uploads') ||
     pathname === '/favicon.ico' ||
     pathname.endsWith('.png') ||

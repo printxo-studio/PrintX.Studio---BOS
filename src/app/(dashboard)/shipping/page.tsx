@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -71,8 +72,8 @@ export default function ShippingPage() {
     setLoading(true);
     try {
       const [shpRes, ordRes] = await Promise.all([
-        fetch(`/api/shipping?status=${statusFilter}`),
-        fetch('/api/orders'),
+        fetch(`/api/shipping?status=${statusFilter}`, { cache: 'no-store' }),
+        fetch('/api/orders', { cache: 'no-store' }),
       ]);
 
       if (shpRes.ok) setShipments(await shpRes.json());
@@ -93,6 +94,11 @@ export default function ShippingPage() {
   useEffect(() => {
     loadData();
   }, [statusFilter]);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void loadData();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleCreateShipment = async (e: React.FormEvent) => {
     e.preventDefault();

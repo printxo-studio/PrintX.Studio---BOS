@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import {
   FileText,
@@ -49,6 +50,11 @@ export default function ReportsPage() {
   useEffect(() => {
     fetchReport();
   }, [reportType]);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void fetchReport();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handlePrint = () => {
     window.print();

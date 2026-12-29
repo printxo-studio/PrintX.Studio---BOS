@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -46,7 +47,7 @@ export default function OrdersListPage() {
   const fetchOrders = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/orders');
+      const res = await fetch('/api/orders', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         setOrders(data);
@@ -61,6 +62,11 @@ export default function OrdersListPage() {
   useEffect(() => {
     fetchOrders();
   }, []);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void fetchOrders();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleOpenEditOrder = (order: any) => {
     setEditOrderForm({
@@ -115,10 +121,10 @@ export default function OrdersListPage() {
   };
 
   // Commercial & Operations KPIs
-  const totalOrderValue = orders.reduce((sum, o) => sum + o.totalAmount, 0);
+  const totalOrderValue = orders.filter((o) => o.overallStatus !== 'CANCELLED').reduce((sum, o) => sum + (o.totalAmount || 0), 0);
   const activeOrders = orders.filter((o) => !['COMPLETED', 'CANCELLED'].includes(o.overallStatus));
   const inProduction = orders.filter((o) => o.overallStatus === 'IN_PRODUCTION' || o.productionStatus === 'IN_PROGRESS');
-  const pendingQC = orders.filter((o) => o.qcStatus === 'PENDING' || o.overallStatus === 'READY');
+  const pendingQC = orders.filter((o) => !['COMPLETED', 'DELIVERED', 'CANCELLED'].includes(o.overallStatus) && (o.qcStatus === 'PENDING' || o.overallStatus === 'READY'));
 
   const filteredOrders = orders.filter((o) => {
     const matchStatus = statusFilter === 'ALL' || o.overallStatus === statusFilter;
@@ -169,8 +175,8 @@ export default function OrdersListPage() {
           <div>Ordered: {new Date(item.orderDate).toLocaleDateString()}</div>
           <div
             style={{
-              color: item.dueDate && new Date(item.dueDate) < new Date() ? 'var(--status-danger)' : 'var(--text-muted)',
-              fontWeight: item.dueDate && new Date(item.dueDate) < new Date() ? 700 : 400,
+              color: !['COMPLETED', 'DELIVERED', 'CANCELLED'].includes(item.overallStatus) && item.dueDate && new Date(item.dueDate) < new Date() ? 'var(--status-danger)' : 'var(--text-muted)',
+              fontWeight: !['COMPLETED', 'DELIVERED', 'CANCELLED'].includes(item.overallStatus) && item.dueDate && new Date(item.dueDate) < new Date() ? 700 : 400,
             }}
           >
             Due: {item.dueDate ? new Date(item.dueDate).toLocaleDateString() : 'Immediate'}
@@ -495,7 +501,7 @@ export default function OrdersListPage() {
           columns={columns}
           data={filteredOrders}
           searchPlaceholder="Search orders by number, customer, part name..."
-          searchKeys={['orderNumber']}
+          searchKeys={['orderNumber', 'customer', 'items']}
           pageSize={10}
         />
       )}

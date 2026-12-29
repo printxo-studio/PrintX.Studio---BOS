@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -62,8 +63,8 @@ export default function ProductionBoardPage() {
     setLoading(true);
     try {
       const [jobsRes, prtRes] = await Promise.all([
-        fetch('/api/production/jobs'),
-        fetch('/api/printers'),
+        fetch('/api/production/jobs', { cache: 'no-store' }),
+        fetch('/api/printers', { cache: 'no-store' }),
       ]);
       if (jobsRes.ok) setJobs(await jobsRes.json());
       if (prtRes.ok) setPrinters(await prtRes.json());
@@ -77,6 +78,11 @@ export default function ProductionBoardPage() {
   useEffect(() => {
     loadData();
   }, []);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void loadData();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleStartJob = async (jobId: string) => {
     try {

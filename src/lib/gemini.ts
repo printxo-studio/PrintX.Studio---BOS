@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import { nextSequentialCode } from '@/lib/api-helpers';
 
 export async function generateGeminiInvoiceForOrder(orderId: string): Promise<any> {
   const order = await db.order.findUnique({
@@ -6,30 +7,37 @@ export async function generateGeminiInvoiceForOrder(orderId: string): Promise<an
     include: {
       items: { include: { product: true } },
       customer: true,
-      invoices: true,
+      invoices: { where: { status: { not: 'CANCELLED' } } },
     },
   });
 
   if (!order) throw new Error(`Order ${orderId} not found`);
 
-  // Check if invoice already exists
   if (order.invoices && order.invoices.length > 0) {
     return order.invoices[0];
   }
 
-  const count = await db.invoice.count();
-  const invoiceNumber = `INV-2026-${String(count + 1).padStart(4, '0')}`;
+  const invoiceNumber = await nextSequentialCode({
+    findExisting: () => db.invoice.findMany({ select: { invoiceNumber: true } }),
+    field: 'invoiceNumber',
+    prefix: 'INV',
+    pad: 4,
+    includeYear: true,
+  });
 
-  // Check system config for GST
   const setting = await db.setting.findUnique({
     where: { key: 'PRINTXO_SYSTEM_CONFIG' },
   });
   let isGstEnabled = false;
+  let defaultGstRate = 18;
   if (setting?.value) {
     try {
       const parsed = JSON.parse(setting.value);
       isGstEnabled = parsed.gstEnabled === true;
-    } catch (e) {}
+      if (parsed.defaultGstRate !== undefined && Number.isFinite(Number(parsed.defaultGstRate))) {
+        defaultGstRate = Number(parsed.defaultGstRate);
+      }
+    } catch {}
   }
 
   const state = (order.customer.state || '').trim().toLowerCase();
@@ -38,21 +46,23 @@ export async function generateGeminiInvoiceForOrder(orderId: string): Promise<an
   const subtotal = order.subtotal || 0;
   const discountTotal = order.discountTotal || 0;
   const taxableAmount = Math.max(0, subtotal - discountTotal);
-  
-  // If GST is disabled, tax MUST be 0
+
   const totalTax = isGstEnabled
-    ? (order.taxAmount > 0 ? order.taxAmount : Math.round(taxableAmount * 0.18))
+    ? (order.taxAmount > 0 ? order.taxAmount : Math.round(taxableAmount * (defaultGstRate / 100)))
     : 0;
 
   const cgstAmount = isGstEnabled && isIntraState ? Math.round(totalTax / 2) : 0;
   const sgstAmount = isGstEnabled && isIntraState ? totalTax - cgstAmount : 0;
   const igstAmount = isGstEnabled && !isIntraState ? totalTax : 0;
-
   const grandTotal = taxableAmount + totalTax + (order.shippingCost || 0);
 
+  const amountPaid = order.paymentStatus === 'PAID' ? grandTotal : 0;
+  const balanceDue = Math.max(0, grandTotal - amountPaid);
+  const status = balanceDue <= 0 ? 'PAID' : amountPaid > 0 ? 'PARTIALLY_PAID' : 'ISSUED';
+
   const officialNote = isGstEnabled
-    ? `Official electronic GST tax invoice for Order ${order.orderNumber}. Complies with HSN 8477 for 3D Additive Polymer Manufacturing. No physical signature required under Section 28 of IT Act 2000.`
-    : `Official commercial bill of supply / invoice for Order ${order.orderNumber}. Non-GST supply. Complies with HSN 8477 for 3D Additive Polymer Manufacturing. No physical signature required under Section 28 of IT Act 2000.`;
+    ? `Official electronic GST tax invoice for Order ${order.orderNumber}. Complies with HSN 8477 for 3D Additive Polymer Manufacturing.`
+    : `Official commercial bill of supply / invoice for Order ${order.orderNumber}. Non-GST supply.`;
 
   const newInvoice = await db.invoice.create({
     data: {
@@ -72,9 +82,9 @@ export async function generateGeminiInvoiceForOrder(orderId: string): Promise<an
       igstAmount,
       shippingAmount: order.shippingCost || 0,
       grandTotal,
-      amountPaid: order.paymentStatus === 'PAID' ? grandTotal : 0,
-      balanceDue: order.paymentStatus === 'PAID' ? 0 : grandTotal,
-      status: order.paymentStatus === 'PAID' ? 'PAID' : 'ISSUED',
+      amountPaid,
+      balanceDue,
+      status,
       notes: officialNote,
       items: {
         create: order.items.map((item) => ({
@@ -83,7 +93,7 @@ export async function generateGeminiInvoiceForOrder(orderId: string): Promise<an
           quantity: item.quantity,
           rate: item.unitPrice,
           discount: item.discount,
-          taxRate: isGstEnabled ? (item.taxRate || 18.0) : 0.0,
+          taxRate: isGstEnabled ? (Number.isFinite(item.taxRate) ? item.taxRate : defaultGstRate) : 0,
           amount: item.lineTotal,
         })),
       },

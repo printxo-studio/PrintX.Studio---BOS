@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -58,7 +59,7 @@ export default function CustomersPage() {
   const fetchCustomers = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/crm/customers');
+      const res = await fetch('/api/crm/customers', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         setCustomers(data);
@@ -73,6 +74,11 @@ export default function CustomersPage() {
   useEffect(() => {
     fetchCustomers();
   }, []);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void fetchCustomers();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleCreateCustomer = async (e: React.FormEvent) => {
     e.preventDefault();

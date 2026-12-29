@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -42,7 +43,7 @@ export default function QuoteDetailPage() {
   const fetchQuote = async () => {
     if (!params.id) return;
     try {
-      const res = await fetch(`/api/quotes/${params.id}`);
+      const res = await fetch(`/api/quotes/${params.id}`, { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         setQuote(data);
@@ -56,14 +57,14 @@ export default function QuoteDetailPage() {
 
   useEffect(() => {
     fetchQuote();
-    fetch('/api/settings')
+    fetch('/api/settings', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.settings) setSettings(data.settings);
       })
       .catch(() => {});
     if (params.id) {
-      fetch(`/api/documents/signature?docType=QUOTE&docId=${params.id}`)
+      fetch(`/api/documents/signature?docType=QUOTE&docId=${params.id}`, { cache: 'no-store' })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (data?.config) {
@@ -74,6 +75,11 @@ export default function QuoteDetailPage() {
         .catch(() => {});
     }
   }, [params.id]);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void fetchQuote();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleStatusUpdate = async (newStatus: string) => {
     setUpdating(true);
@@ -471,7 +477,7 @@ export default function QuoteDetailPage() {
 
               {isGst && quote.taxAmount > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Taxes ({settings?.defaultGstRate || 18}% GST):</span>
+                  <span style={{ color: 'var(--text-muted)' }}>Taxes ({quote.taxRate ?? settings?.defaultGstRate ?? 18}% GST):</span>
                   <span style={{ fontFamily: 'monospace' }}>{formatCurrency(quote.taxAmount)}</span>
                 </div>
               )}
@@ -489,7 +495,17 @@ export default function QuoteDetailPage() {
               >
                 <span>Grand Total:</span>
                 <span style={{ color: 'var(--status-success)' }}>
-                  {formatCurrency(isGst ? quote.grandTotal : (quote.subtotal + (quote.packagingCost || 0) + (quote.shippingCost || 0)))}
+                  {formatCurrency(
+                    isGst
+                      ? quote.grandTotal
+                      : Math.max(
+                          0,
+                          (quote.subtotal || 0) -
+                            (quote.discountTotal || 0) +
+                            (quote.packagingCost || 0) +
+                            (quote.shippingCost || 0)
+                        )
+                  )}
                 </span>
               </div>
             </div>

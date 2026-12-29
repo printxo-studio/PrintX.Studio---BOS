@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import PinCluster, { ClusterPin } from '@/components/ui/PinCluster';
+import { emitDataUpdated } from '@/lib/live';
 
 interface QuickAddModalProps {
   isOpen: boolean;
@@ -28,14 +29,35 @@ interface QuickAddModalProps {
   initialType?: string | null;
 }
 
+const INITIAL_LEAD = { name: '', company: '', phone: '', email: '', requirement: '', budget: '' };
+const INITIAL_CUSTOMER = { name: '', company: '', phone: '', email: '', gstin: '', city: '' };
+const INITIAL_EXPENSE = { category: 'FILAMENT', amount: '', description: '', paymentMethod: 'UPI' };
+
 export function QuickAddModal({ isOpen, onClose, initialType = null }: QuickAddModalProps) {
   const router = useRouter();
   const [selectedType, setSelectedType] = useState<string | null>(initialType);
   const [isMobile, setIsMobile] = useState(false);
 
+  // Form states for quick entity adds
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [leadForm, setLeadForm] = useState(INITIAL_LEAD);
+  const [customerForm, setCustomerForm] = useState(INITIAL_CUSTOMER);
+  const [expenseForm, setExpenseForm] = useState(INITIAL_EXPENSE);
+
+  const resetForms = () => {
+    setLeadForm(INITIAL_LEAD);
+    setCustomerForm(INITIAL_CUSTOMER);
+    setExpenseForm(INITIAL_EXPENSE);
+    setErrorMsg(null);
+  };
+
   useEffect(() => {
     if (isOpen) {
       setSelectedType(initialType || null);
+      setErrorMsg(null);
+    } else {
+      resetForms();
     }
   }, [isOpen, initialType]);
 
@@ -45,12 +67,6 @@ export function QuickAddModal({ isOpen, onClose, initialType = null }: QuickAddM
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
   }, []);
-
-  // Form states for quick entity adds
-  const [loading, setLoading] = useState(false);
-  const [leadForm, setLeadForm] = useState({ name: '', company: '', phone: '', email: '', requirement: '', budget: '' });
-  const [customerForm, setCustomerForm] = useState({ name: '', company: '', phone: '', email: '', gstin: '', city: '' });
-  const [expenseForm, setExpenseForm] = useState({ category: 'FILAMENT', amount: '', description: '', paymentMethod: 'UPI' });
 
   const QUICK_TYPES = [
     { id: 'lead', title: 'New CRM Lead', icon: Users, desc: 'Capture customer requirement & budget', color: '#3b82f6' },
@@ -69,6 +85,7 @@ export function QuickAddModal({ isOpen, onClose, initialType = null }: QuickAddM
   const handleCreateLead = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setErrorMsg(null);
     try {
       const res = await fetch('/api/crm/leads', {
         method: 'POST',
@@ -76,12 +93,17 @@ export function QuickAddModal({ isOpen, onClose, initialType = null }: QuickAddM
         body: JSON.stringify(leadForm),
       });
       if (res.ok) {
+        emitDataUpdated('crm');
+        resetForms();
         onClose();
         router.push('/crm');
         router.refresh();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setErrorMsg(err?.error || 'Failed to create lead.');
       }
-    } catch (err) {
-      console.error(err);
+    } catch {
+      setErrorMsg('Network error creating lead.');
     } finally {
       setLoading(false);
     }
@@ -90,6 +112,7 @@ export function QuickAddModal({ isOpen, onClose, initialType = null }: QuickAddM
   const handleCreateCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setErrorMsg(null);
     try {
       const res = await fetch('/api/crm/customers', {
         method: 'POST',
@@ -97,12 +120,17 @@ export function QuickAddModal({ isOpen, onClose, initialType = null }: QuickAddM
         body: JSON.stringify(customerForm),
       });
       if (res.ok) {
+        emitDataUpdated('customers');
+        resetForms();
         onClose();
         router.push('/customers');
         router.refresh();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setErrorMsg(err?.error || 'Failed to save customer.');
       }
-    } catch (err) {
-      console.error(err);
+    } catch {
+      setErrorMsg('Network error saving customer.');
     } finally {
       setLoading(false);
     }
@@ -111,6 +139,7 @@ export function QuickAddModal({ isOpen, onClose, initialType = null }: QuickAddM
   const handleCreateExpense = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setErrorMsg(null);
     try {
       const res = await fetch('/api/finance/expenses', {
         method: 'POST',
@@ -118,12 +147,17 @@ export function QuickAddModal({ isOpen, onClose, initialType = null }: QuickAddM
         body: JSON.stringify(expenseForm),
       });
       if (res.ok) {
+        emitDataUpdated('finance');
+        resetForms();
         onClose();
         router.push('/finance');
         router.refresh();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setErrorMsg(err?.error || 'Failed to record expense.');
       }
-    } catch (err) {
-      console.error(err);
+    } catch {
+      setErrorMsg('Network error recording expense.');
     } finally {
       setLoading(false);
     }
@@ -132,6 +166,7 @@ export function QuickAddModal({ isOpen, onClose, initialType = null }: QuickAddM
   const triggerQuickAction = (typeId: string) => {
     const found = QUICK_TYPES.find((t) => t.id === typeId);
     if (!found) return;
+    setErrorMsg(null);
     if (found.directLink) {
       onClose();
       router.push(found.directLink);
@@ -156,6 +191,7 @@ export function QuickAddModal({ isOpen, onClose, initialType = null }: QuickAddM
       isOpen={isOpen}
       onClose={() => {
         setSelectedType(null);
+        resetForms();
         onClose();
       }}
       title={
@@ -169,6 +205,21 @@ export function QuickAddModal({ isOpen, onClose, initialType = null }: QuickAddM
       }
       maxWidth={selectedType ? '520px' : isMobile ? '390px' : '680px'}
     >
+      {errorMsg && (
+        <div
+          style={{
+            marginBottom: 12,
+            padding: '10px 12px',
+            borderRadius: 'var(--radius-sm)',
+            backgroundColor: 'var(--status-danger-bg)',
+            border: '1px solid var(--status-danger-border)',
+            color: 'var(--status-danger)',
+            fontSize: 12.5,
+          }}
+        >
+          {errorMsg}
+        </div>
+      )}
       {!selectedType ? (
         isMobile ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>

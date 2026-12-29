@@ -113,7 +113,7 @@ export default function SettingsPage() {
       const data = await res.json();
       if (data.success && data.url) {
         handleChange('logoUrl', data.url);
-        localStorage.setItem('printxo_custom_logo', data.url);
+        localStorage.setItem('layers3d_custom_logo', data.url);
         window.dispatchEvent(new CustomEvent('printxo:logo-updated', { detail: data.url }));
       } else {
         alert(data.error || 'Failed to upload logo');
@@ -129,7 +129,7 @@ export default function SettingsPage() {
 
   const handleResetLogo = () => {
     handleChange('logoUrl', '/logo.png');
-    localStorage.setItem('printxo_custom_logo', '/logo.png');
+    localStorage.setItem('layers3d_custom_logo', '/logo.png');
     window.dispatchEvent(new CustomEvent('printxo:logo-updated', { detail: '/logo.png' }));
   };
 
@@ -175,10 +175,13 @@ export default function SettingsPage() {
         setSettings(data.settings);
         setSaveSuccess(true);
         if (data.settings.logoUrl) {
-          localStorage.setItem('printxo_custom_logo', data.settings.logoUrl);
+          localStorage.setItem('layers3d_custom_logo', data.settings.logoUrl);
           window.dispatchEvent(new CustomEvent('printxo:logo-updated', { detail: data.settings.logoUrl }));
         }
+        import('@/lib/live').then(({ emitSettingsUpdated }) => emitSettingsUpdated(data.settings));
         setTimeout(() => setSaveSuccess(false), 3500);
+      } else {
+        alert(data?.error || 'Failed to save settings');
       }
     } catch (err) {
       console.error('Failed to save settings:', err);
@@ -192,6 +195,23 @@ export default function SettingsPage() {
     return (
       <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>
         Loading system configuration...
+      </div>
+    );
+  }
+
+  if (!settings) {
+    return (
+      <div style={{ padding: 40, textAlign: 'center' }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--status-danger)', marginBottom: 8 }}>
+          Unable to load studio settings
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={() => window.location.reload()}
+        >
+          Retry
+        </button>
       </div>
     );
   }
@@ -337,7 +357,7 @@ export default function SettingsPage() {
                   ariaLabel="Toggle Master GST Mode"
                 />
                 <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)' }}>
-                  {settings.gstEnabled ? 'GST Enabled (18%)' : 'Non-GST Mode'}
+                  {settings.gstEnabled ? `GST Enabled (${settings.defaultGstRate ?? 18}%)` : 'Non-GST Mode'}
                 </span>
               </div>
             </div>

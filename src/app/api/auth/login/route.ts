@@ -53,12 +53,16 @@ export async function POST(request: Request) {
       },
     });
 
-    const isProd = process.env.NODE_ENV === 'production';
+    const forwardedProto = request.headers.get('x-forwarded-proto') || '';
+    const isHttps =
+      forwardedProto.split(',')[0].trim() === 'https' ||
+      request.url.startsWith('https://');
+
     response.cookies.set({
       name: COOKIE_NAME,
       value: token,
       httpOnly: true,
-      secure: isProd,
+      secure: isHttps,
       sameSite: 'lax',
       path: '/',
       maxAge: maxAgeDays * 24 * 60 * 60,

@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import {
   ShieldCheck,
@@ -74,10 +75,15 @@ export default function TeamAccessPage() {
     loadAccessData();
   }, []);
 
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void loadAccessData();
+  }, { intervalMs: 15000, refreshOnFocus: true });
+
   const loadAccessData = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/access/colleagues');
+      const res = await fetch('/api/access/colleagues', { cache: 'no-store' });
       const data = await res.json();
       if (res.ok && data.success) {
         setColleagues(data.colleagues || []);

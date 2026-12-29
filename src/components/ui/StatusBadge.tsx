@@ -26,7 +26,7 @@ export function StatusBadge({ status, variant, label }: StatusBadgeProps) {
     }
   }
 
-  const displayLabel = label || status.replace(/_/g, ' ');
+  const displayLabel = label || (status || 'UNKNOWN').replace(/_/g, ' ');
 
   return (
     <span className={`badge badge-${computedVariant}`}>

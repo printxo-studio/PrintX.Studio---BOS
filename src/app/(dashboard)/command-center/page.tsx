@@ -25,23 +25,32 @@ import {
 } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { formatCurrency } from '@/lib/calculations';
+import { apiFetch, useLiveRefresh } from '@/lib/live';
 
 export default function CommandCenterPage() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [autoRefresh, setAutoRefresh] = useState(true);
-  const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [lastRefreshed, setLastRefreshed] = useState<string>('Syncing...');
 
   const fetchCommandState = async () => {
     try {
-      const res = await fetch('/api/command-center');
+      const res = await apiFetch('/api/command-center');
+      if (!res.ok) {
+        setSyncError('Telemetry feed temporarily unavailable');
+        return;
+      }
       const json = await res.json();
       if (json.success) {
         setData(json);
-        setLastRefreshed(new Date());
+        setSyncError(null);
+        setLastRefreshed(new Date().toLocaleTimeString());
+      } else {
+        setSyncError(json.error || 'Telemetry error');
       }
-    } catch (err) {
-      console.error('Error fetching command center telemetry:', err);
+    } catch {
+      setSyncError('Connection issue — retrying telemetry...');
     } finally {
       setLoading(false);
     }
@@ -51,14 +60,11 @@ export default function CommandCenterPage() {
     fetchCommandState();
   }, []);
 
-  // 15-second telemetry polling
-  useEffect(() => {
-    if (!autoRefresh) return;
-    const interval = setInterval(() => {
-      fetchCommandState();
-    }, 15000);
-    return () => clearInterval(interval);
-  }, [autoRefresh]);
+  useLiveRefresh(fetchCommandState, {
+    intervalMs: 10000,
+    enabled: autoRefresh,
+    refreshOnFocus: true,
+  });
 
   if (loading && !data) {
     return (
@@ -132,7 +138,7 @@ export default function CommandCenterPage() {
                     boxShadow: '0 0 8px var(--status-success)',
                   }}
                 />
-                LIVE WAR ROOM
+                {syncError ? 'RECONNECTING' : autoRefresh ? 'LIVE WAR ROOM' : 'PAUSED'}
               </span>
             </div>
             <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
@@ -143,8 +149,8 @@ export default function CommandCenterPage() {
 
         {/* Live Controls */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-            Updated: {lastRefreshed.toLocaleTimeString()}
+          <div style={{ fontSize: 11, color: syncError ? 'var(--status-danger)' : 'var(--text-muted)' }}>
+            {syncError ? syncError : `Updated: ${lastRefreshed}`}
           </div>
 
           <button
@@ -153,7 +159,7 @@ export default function CommandCenterPage() {
             style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 6 }}
           >
             <Activity size={13} color={autoRefresh ? 'var(--status-success)' : 'var(--text-muted)'} />
-            {autoRefresh ? 'Auto-Polling ON (15s)' : 'Polling Paused'}
+            {autoRefresh ? 'Auto-Polling ON (10s)' : 'Polling Paused'}
           </button>
 
           <button
@@ -209,7 +215,7 @@ export default function CommandCenterPage() {
             {data?.activeWatts || 0} <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-muted)' }}>Watts</span>
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-            Est. Cost: <strong>₹{data?.hourlyElectricityCost || 0} / hr</strong> (@ ₹9.5/kWh)
+            Est. Cost: <strong>₹{data?.hourlyElectricityCost || 0} / hr</strong> (@ ₹{data?.electricityRatePerKwh ?? 9.5}/kWh)
           </div>
         </div>
 
@@ -223,7 +229,7 @@ export default function CommandCenterPage() {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-              Today's Production
+              Today&apos;s Production
             </span>
             <CheckCircle2 size={16} color="var(--status-success)" />
           </div>
@@ -253,7 +259,7 @@ export default function CommandCenterPage() {
             {urgentTasks.length + criticalCapas.length + lowSpools.length}
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-            {lowSpools.length} Low spools &bull; {criticalCapas.length} Active CAPAs
+            {urgentTasks.length} Tasks &bull; {lowSpools.length} Low spools &bull; {criticalCapas.length} CAPAs
           </div>
         </div>
       </div>
@@ -624,7 +630,7 @@ export default function CommandCenterPage() {
                         {capa.capaCode}: 8D Corrective Action
                       </div>
                       <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-                        {capa.problemStatement.slice(0, 48)}...
+                        {(capa.problemStatement || 'Pending action').slice(0, 48)}...
                       </div>
                     </div>
                   </div>
@@ -634,9 +640,40 @@ export default function CommandCenterPage() {
                 </div>
               ))}
 
-              {lowSpools.length === 0 && criticalCapas.length === 0 && (
+              {/* Urgent Tasks */}
+              {urgentTasks.map((task: any) => (
+                <div
+                  key={task.id}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 'var(--radius-xs)',
+                    backgroundColor: 'rgba(37, 99, 235, 0.08)',
+                    border: '1px solid rgba(37, 99, 235, 0.25)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Clock size={16} color="#2563eb" />
+                    <div>
+                      <div style={{ fontSize: 12, fontWeight: 600 }}>
+                        {task.title}
+                      </div>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                        Priority: {task.priority} &bull; Due: {task.dueDate ? new Date(task.dueDate).toLocaleDateString('en-IN') : 'Today'}
+                      </div>
+                    </div>
+                  </div>
+                  <Link href="/tasks" style={{ fontSize: 11, fontWeight: 600, color: '#2563eb', textDecoration: 'none' }}>
+                    Open →
+                  </Link>
+                </div>
+              ))}
+
+              {lowSpools.length === 0 && criticalCapas.length === 0 && urgentTasks.length === 0 && (
                 <div style={{ fontSize: 12, color: 'var(--status-success)', padding: 10, textAlign: 'center' }}>
-                  ✓ All materials and quality metrics are within nominal limits.
+                  ✓ All materials, tasks, and quality metrics are within nominal limits.
                 </div>
               )}
             </div>

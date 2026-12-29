@@ -71,6 +71,7 @@ export interface FlowSnapshot {
 interface DashboardAnalyticsProps {
   monthlyData: MonthlyPoint[];
   orderBreakdown: BreakdownSlice[];
+  commercialBreakdown?: BreakdownSlice[];
   jobBreakdown: BreakdownSlice[];
   printers: PrinterSnapshot[];
   flow: FlowSnapshot;
@@ -79,6 +80,7 @@ interface DashboardAnalyticsProps {
 export function DashboardAnalytics({
   monthlyData,
   orderBreakdown,
+  commercialBreakdown,
   jobBreakdown,
   printers,
   flow,
@@ -86,7 +88,7 @@ export function DashboardAnalytics({
   const [periodFilter, setPeriodFilter] = useState<'all' | 'month' | 'quarter'>('month');
   const [focusTag, setFocusTag] = useState<'overview' | 'commercial' | 'production'>('overview');
   const [selectedPrinterIds, setSelectedPrinterIds] = useState<string[]>(() =>
-    printers.slice(0, 3).map((p) => p.id)
+    printers.map((p) => p.id)
   );
   const [hoveredFlow, setHoveredFlow] = useState<string | null>(null);
 
@@ -95,6 +97,17 @@ export function DashboardAnalytics({
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
   };
+
+  // Filtered printers summary (actually drives UI metrics!)
+  const activeSelectedPrinters = useMemo(() => {
+    if (!selectedPrinterIds.length) return [];
+    return printers.filter((p) => selectedPrinterIds.includes(p.id));
+  }, [printers, selectedPrinterIds]);
+
+  const selectedPrintHours = useMemo(
+    () => Math.round(activeSelectedPrinters.reduce((s, p) => s + (p.totalPrintHours || 0), 0) * 10) / 10,
+    [activeSelectedPrinters]
+  );
 
   // Filtered monthly series for the Monthly Balance chart
   const visibleMonthlyData = useMemo(() => {
@@ -110,15 +123,25 @@ export function DashboardAnalytics({
     );
   }, [visibleMonthlyData]);
 
-  // Donut slices
-  const activeSlices = focusTag === 'production' ? jobBreakdown : orderBreakdown;
-  const activeTotal = focusTag === 'production' ? flow.totalJobs : flow.totalOrders;
+  // Donut slices driven by focusTag
+  const activeSlices =
+    focusTag === 'production'
+      ? jobBreakdown
+      : focusTag === 'commercial' && commercialBreakdown
+      ? commercialBreakdown
+      : orderBreakdown;
+  const activeTotal =
+    focusTag === 'production'
+      ? flow.totalJobs
+      : focusTag === 'commercial' && commercialBreakdown
+      ? commercialBreakdown.reduce((s, sl) => s + sl.value, 0)
+      : flow.totalOrders;
   const nonZeroSlices = activeSlices.filter((s) => s.value > 0);
   const displaySlices =
     nonZeroSlices.length > 0
       ? nonZeroSlices
       : [{ name: 'No Data', value: 1, color: 'var(--border-default)' }];
-  const topSlice = nonZeroSlices[0];
+  const topSlice = nonZeroSlices.length > 0 ? nonZeroSlices.reduce((best, cur) => (cur.value > best.value ? cur : best)) : undefined;
   const topSlicePct =
     topSlice && activeTotal > 0 ? Math.round((topSlice.value / activeTotal) * 100) : 0;
 
@@ -365,17 +388,35 @@ export function DashboardAnalytics({
                 style={{
                   position: 'absolute',
                   left: '41.5%',
-                  top: 150,
+                  top: 44,
                   backgroundColor: 'var(--bg-card)',
                   border: '1px solid var(--border-subtle)',
                   borderRadius: 12,
-                  padding: '7px 12px',
+                  padding: '6px 12px',
                   boxShadow: 'var(--shadow-sm)',
                 }}
               >
                 <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 500 }}>Collected Payments</div>
-                <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--status-info)' }}>
                   {formatCurrency(flow.paidAmount)}
+                </div>
+              </div>
+
+              <div
+                style={{
+                  position: 'absolute',
+                  left: '41.5%',
+                  top: 156,
+                  backgroundColor: 'var(--bg-card)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 12,
+                  padding: '6px 12px',
+                  boxShadow: 'var(--shadow-sm)',
+                }}
+              >
+                <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 500 }}>Awaiting Settlement</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--status-warning)' }}>
+                  {formatCurrency(flow.pendingReceivables)}
                 </div>
               </div>
 
@@ -484,11 +525,16 @@ export function DashboardAnalytics({
 
           {/* Farm Machines Checklist */}
           <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 8 }}>
-              Farm Printers
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>
+                Farm Printers ({activeSelectedPrinters.length}/{printers.length})
+              </span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)' }}>
+                {selectedPrintHours}h logged
+              </span>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {printers.slice(0, 3).map((prt) => {
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 168, overflowY: 'auto' }}>
+              {printers.map((prt) => {
                 const checked = selectedPrinterIds.includes(prt.id);
                 return (
                   <div
@@ -733,10 +779,18 @@ export function DashboardAnalytics({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <div>
               <h3 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>
-                {focusTag === 'production' ? 'Production Mix' : 'Order Sources'}
+                {focusTag === 'production'
+                  ? 'Production Mix'
+                  : focusTag === 'commercial'
+                  ? 'Invoice Settlement'
+                  : 'Order Sources'}
               </h3>
               <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                {focusTag === 'production' ? 'Print job execution status' : 'Workflow stage distribution'}
+                {focusTag === 'production'
+                  ? 'Print job execution status'
+                  : focusTag === 'commercial'
+                  ? 'Active invoice payment breakdown'
+                  : 'Workflow stage distribution'}
               </p>
             </div>
             {topSlice && (

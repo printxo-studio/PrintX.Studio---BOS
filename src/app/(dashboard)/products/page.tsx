@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -44,7 +45,7 @@ export default function ProductsCataloguePage() {
   const fetchProducts = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/products');
+      const res = await fetch('/api/products', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         setProducts(data);
@@ -59,6 +60,11 @@ export default function ProductsCataloguePage() {
   useEffect(() => {
     fetchProducts();
   }, []);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void fetchProducts();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const totalProducts = products.length;
   const avgMargin =
