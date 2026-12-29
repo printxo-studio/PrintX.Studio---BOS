@@ -15,7 +15,7 @@
   position: relative;
   overflow: hidden;
   transition-duration: 0.3s;
-  box-shadow: 0 4px 12px rgba(220, 20, 60, 0.28);
+  box-shadow: 0 4px 12px var(--accent-red-glow, rgba(220, 20, 60, 0.28));
   background-color: var(--accent-red, #dc143c);
   flex-shrink: 0;
 }

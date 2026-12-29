@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { KPICard } from '@/components/ui/KPICard';
 import { DashboardAnalytics } from '@/components/dashboard/DashboardAnalytics';
 import { DashboardOpsSections } from '@/components/dashboard/DashboardOpsSections';
+import { QuickAppsCard } from '@/components/dashboard/QuickAppsCard';
 import {
   TrendingUp,
   DollarSign,
@@ -159,7 +160,7 @@ export function DashboardLiveClient({ initialData }: { initialData: DashboardPay
         }}
       />
 
-      {/* A. COMMERCIAL & REVENUE OVERVIEW */}
+      {/* A. QUICK APPS LAUNCHER & COMMERCIAL REVENUE OVERVIEW */}
       <div style={{ marginBottom: 24 }}>
         <div
           style={{
@@ -171,37 +172,40 @@ export function DashboardLiveClient({ initialData }: { initialData: DashboardPay
             marginBottom: 10,
           }}
         >
-          Commercial &amp; Revenue Overview
+          Quick Apps &amp; Commercial Overview
         </div>
-        <div className="kpi-grid">
-          <KPICard
-            label="Total Revenue"
-            value={fmt(kpis.totalRevenue)}
-            subtext="From issued & paid invoices"
-            icon={DollarSign}
-            accentColor="var(--status-success)"
-          />
-          <KPICard
-            label="Gross Profit"
-            value={fmt(kpis.estimatedGrossProfit)}
-            subtext={`${kpis.grossMargin}% Gross Margin`}
-            icon={TrendingUp}
-            accentColor="var(--status-info)"
-          />
-          <KPICard
-            label="Total Orders"
-            value={kpis.totalOrders}
-            subtext={`Avg Order: ${fmt(kpis.averageOrderValue)}`}
-            icon={ShoppingBag}
-            accentColor="var(--accent-red)"
-          />
-          <KPICard
-            label="Pending Receivables"
-            value={fmt(kpis.pendingPayments)}
-            subtext="Issued, partial & overdue"
-            icon={DollarSign}
-            accentColor="var(--status-warning)"
-          />
+        <div className="dashboard-quickapps-row">
+          <QuickAppsCard />
+          <div className="dashboard-kpi-2x2">
+            <KPICard
+              label="Total Revenue"
+              value={fmt(kpis.totalRevenue)}
+              subtext="From issued & paid invoices"
+              icon={DollarSign}
+              accentColor="var(--status-success)"
+            />
+            <KPICard
+              label="Gross Profit"
+              value={fmt(kpis.estimatedGrossProfit)}
+              subtext={`${kpis.grossMargin}% Gross Margin`}
+              icon={TrendingUp}
+              accentColor="var(--status-info)"
+            />
+            <KPICard
+              label="Total Orders"
+              value={kpis.totalOrders}
+              subtext={`Avg Order: ${fmt(kpis.averageOrderValue)}`}
+              icon={ShoppingBag}
+              accentColor="var(--accent-red)"
+            />
+            <KPICard
+              label="Pending Receivables"
+              value={fmt(kpis.pendingPayments)}
+              subtext="Issued, partial & overdue"
+              icon={DollarSign}
+              accentColor="var(--status-warning)"
+            />
+          </div>
         </div>
       </div>
 

@@ -1,5 +1,7 @@
 import { db } from './db';
 import { COMPANY_DETAILS, DEFAULT_PRICING_CONFIG } from './constants';
+import { DEFAULT_APPEARANCE } from './theme-colors';
+import { DEFAULT_DASHBOARD_APPS, type DashboardAppShortcut } from './dashboard-apps';
 
 export interface DocumentSignatureConfig {
   enabled: boolean;
@@ -60,6 +62,14 @@ export interface SystemSettings {
   // Currency
   defaultCurrency: string;
   currencySymbol: string;
+
+  // Appearance & Theme Colors
+  accentColor: string;
+  bgColorLight: string;
+  bgColorDark: string;
+
+  // Dashboard Quick App Links (4-app square card)
+  dashboardApps: DashboardAppShortcut[];
 }
 
 export const DEFAULT_SETTINGS: SystemSettings = {
@@ -109,6 +119,14 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   // Currency
   defaultCurrency: 'INR',
   currencySymbol: '₹',
+
+  // Appearance & Theme Colors
+  accentColor: DEFAULT_APPEARANCE.accentColor,
+  bgColorLight: DEFAULT_APPEARANCE.bgColorLight,
+  bgColorDark: DEFAULT_APPEARANCE.bgColorDark,
+
+  // Dashboard Quick App Links
+  dashboardApps: DEFAULT_DASHBOARD_APPS,
 };
 
 const SETTINGS_KEY = 'PRINTXO_SYSTEM_CONFIG';

@@ -350,7 +350,7 @@ export function Sidebar({
                       fontWeight: isActive ? 600 : 500,
                       color: isActive ? '#FFFFFF' : 'var(--text-secondary)',
                       backgroundColor: isActive ? 'var(--accent-red)' : 'transparent',
-                      boxShadow: isActive ? '0 6px 14px rgba(220, 20, 60, 0.25)' : 'none',
+                      boxShadow: isActive ? '0 6px 14px var(--accent-red-glow)' : 'none',
                       transition: 'all var(--transition-fast)',
                       whiteSpace: 'nowrap',
                     }}

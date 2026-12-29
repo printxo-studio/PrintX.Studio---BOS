@@ -518,7 +518,7 @@ export function Topbar({ onOpenCommandPalette, onOpenQuickAdd, onToggleMobileMen
                     alignItems: 'center',
                     justifyContent: 'center',
                     border: '2px solid var(--bg-card)',
-                    boxShadow: '0 0 0 2px rgba(220,20,60,0.2)',
+                    boxShadow: '0 0 0 2px var(--accent-red-glow)',
                   }}
                 >
                   {unreadCount > 99 ? '99+' : unreadCount}
@@ -644,7 +644,7 @@ export function Topbar({ onOpenCommandPalette, onOpenQuickAdd, onToggleMobileMen
                             gap: 10,
                             padding: '10px 11px',
                             borderRadius: 12,
-                            border: n.isRead ? '1px solid var(--border-subtle)' : '1px solid rgba(220, 20, 60, 0.25)',
+                            border: n.isRead ? '1px solid var(--border-subtle)' : '1px solid var(--accent-red-border)',
                             backgroundColor: n.isRead ? 'var(--bg-surface)' : 'var(--bg-surface-elevated)',
                             opacity: n.isRead ? 0.78 : 1,
                           }}
@@ -813,7 +813,7 @@ export function Topbar({ onOpenCommandPalette, onOpenQuickAdd, onToggleMobileMen
             zIndex: 1200,
             width: 'min(340px, calc(100vw - 32px))',
             backgroundColor: 'var(--bg-card)',
-            border: '1px solid rgba(220, 20, 60, 0.35)',
+            border: '1px solid var(--accent-red-border)',
             borderLeft: '4px solid var(--accent-red)',
             borderRadius: 14,
             boxShadow: 'var(--shadow-float)',

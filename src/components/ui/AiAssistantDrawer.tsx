@@ -776,27 +776,35 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
           z-index: 1100;
           display: flex;
           justify-content: flex-end;
+          align-items: center;
+          padding: 16px;
           background: rgba(10, 10, 14, 0.48);
           backdrop-filter: blur(6px);
           animation: laiFadeIn 160ms ease-out;
         }
         .lai-panel {
-          width: min(520px, 100vw);
-          height: 100dvh;
+          width: min(500px, calc(100vw - 32px));
+          height: calc(100dvh - 32px);
+          max-height: calc(100dvh - 32px);
           background: var(--bg-card);
-          border-left: 1px solid var(--border-subtle);
-          box-shadow: var(--shadow-lg);
+          border: 1px solid var(--border-default);
+          border-radius: var(--radius-lg, 24px);
+          box-shadow: var(--shadow-float);
           display: flex;
           flex-direction: column;
           overflow: hidden;
-          transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+          animation: laiPanelIn 200ms cubic-bezier(0.22, 1, 0.36, 1);
+          transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 220ms ease;
         }
         .lai-panel.expanded {
-          width: 100vw;
-          border-left: none;
+          width: min(1140px, calc(100vw - 32px));
+          height: calc(100dvh - 32px);
+          margin: 0 auto;
+          border: 1px solid var(--border-default);
+          border-radius: var(--radius-lg, 24px);
         }
         .lai-header {
-          padding: 12px 16px;
+          padding: 13px 18px;
           border-bottom: 1px solid var(--border-subtle);
           background: var(--bg-surface);
           display: flex;
@@ -826,7 +834,7 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
           width: 34px;
           height: 34px;
           border-radius: 11px;
-          background: linear-gradient(135deg, var(--accent-red), #ff4b6e);
+          background: linear-gradient(135deg, var(--accent-red), var(--accent-red-hover));
           color: #fff;
           display: flex;
           align-items: center;
@@ -925,7 +933,7 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
           width: 54px;
           height: 54px;
           border-radius: 18px;
-          background: linear-gradient(145deg, var(--accent-red), #ff4b6e);
+          background: linear-gradient(145deg, var(--accent-red), var(--accent-red-hover));
           color: #fff;
           display: flex;
           align-items: center;
@@ -1313,14 +1321,24 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
           from { opacity: 0; }
           to { opacity: 1; }
         }
+        @keyframes laiPanelIn {
+          from { opacity: 0; transform: translateY(10px) scale(0.985); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
         @keyframes laiPulse {
           0%, 80%, 100% { opacity: 0.25; transform: scale(0.85); }
           40% { opacity: 1; transform: scale(1.1); }
         }
         @media (max-width: 600px) {
-          .lai-panel {
-            width: 100vw;
-            border-left: none;
+          .lai-overlay {
+            padding: 10px;
+          }
+          .lai-panel,
+          .lai-panel.expanded {
+            width: 100%;
+            height: calc(100dvh - 20px);
+            max-height: calc(100dvh - 20px);
+            border-radius: 20px;
           }
           .lai-expand-hide {
             display: none !important;
