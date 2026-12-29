@@ -17,9 +17,12 @@ import {
   Download,
   Trash2,
   Edit2,
+  PenTool,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
+import { SignatureEditor } from '@/components/ui/SignatureEditor';
+import type { DocumentSignatureConfig } from '@/lib/settings';
 import { formatCurrency } from '@/lib/calculations';
 import { COMPANY_DETAILS } from '@/lib/constants';
 
@@ -32,6 +35,9 @@ export default function QuoteDetailPage() {
   const [updating, setUpdating] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editQuoteForm, setEditQuoteForm] = useState<any>({});
+  const [isSigModalOpen, setIsSigModalOpen] = useState(false);
+  const [sigConfig, setSigConfig] = useState<DocumentSignatureConfig | null>(null);
+  const [hasCustomSig, setHasCustomSig] = useState(false);
 
   const fetchQuote = async () => {
     if (!params.id) return;
@@ -56,6 +62,17 @@ export default function QuoteDetailPage() {
         if (data?.settings) setSettings(data.settings);
       })
       .catch(() => {});
+    if (params.id) {
+      fetch(`/api/documents/signature?docType=QUOTE&docId=${params.id}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.config) {
+            setSigConfig(data.config);
+            setHasCustomSig(Boolean(data.hasCustomOverride));
+          }
+        })
+        .catch(() => {});
+    }
   }, [params.id]);
 
   const handleStatusUpdate = async (newStatus: string) => {
@@ -359,7 +376,8 @@ export default function QuoteDetailPage() {
               </span>
             </div>
 
-            <table className="data-table">
+            <div style={{ width: '100%', overflowX: 'auto' }}>
+              <table className="data-table">
               <thead>
                 <tr>
                   <th>Description</th>
@@ -398,7 +416,8 @@ export default function QuoteDetailPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+              </table>
+            </div>
           </div>
 
           {/* Terms & Notes */}
@@ -508,25 +527,93 @@ export default function QuoteDetailPage() {
             </div>
           </div>
 
-          {/* Quick PDF Action Card */}
+          {/* Quick PDF & Signature Action Card */}
           <div className="card">
             <div className="card-title" style={{ marginBottom: 8, fontSize: 13 }}>
-              Print & Client PDF
+              Print, E-Signature &amp; Client PDF
             </div>
             <p style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 14 }}>
-              Open a clean, printable PDF proposal formatted with PRINTXO business credentials.
+              Customize authorized signature/stamp or export a formatted PDF proposal.
             </p>
-            <Link
-              href={`/quotes/${quote.id}/print`}
-              target="_blank"
-              className="btn btn-secondary"
-              style={{ width: '100%', justifyContent: 'center' }}
-            >
-              <Printer size={15} /> Open Printable Proposal
-            </Link>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => setIsSigModalOpen(true)}
+                className="btn btn-secondary"
+                style={{ width: '100%', justifyContent: 'center' }}
+              >
+                <PenTool size={15} /> Configure E-Signature / Stamp
+              </button>
+              <Link
+                href={`/quotes/${quote.id}/print`}
+                target="_blank"
+                className="btn btn-primary"
+                style={{ width: '100%', justifyContent: 'center' }}
+              >
+                <Printer size={15} /> Open Printable Proposal
+              </Link>
+            </div>
           </div>
         </div>
       </div>
+
+      {/* E-Signature & Stamp Modal */}
+      {sigConfig && (
+        <Modal
+          isOpen={isSigModalOpen}
+          onClose={() => setIsSigModalOpen(false)}
+          title={`E-Signature & Stamp — ${quote?.quoteNumber || ''}`}
+          maxWidth="660px"
+        >
+          <SignatureEditor
+            config={sigConfig}
+            companyName={settings?.companyName || 'LAYERS 3D'}
+            docLabel={`Quotation ${quote?.quoteNumber || ''}`}
+            allowSaveAsDefault={true}
+            hasCustomOverride={hasCustomSig}
+            onSave={async (next, opts) => {
+              const res = await fetch('/api/documents/signature', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  docType: 'QUOTE',
+                  docId: quote.id,
+                  config: next,
+                  saveAsStudioDefault: opts?.saveAsStudioDefault,
+                }),
+              });
+              if (res.ok) {
+                const data = await res.json();
+                if (data?.config) {
+                  setSigConfig(data.config);
+                  setHasCustomSig(Boolean(data.hasCustomOverride));
+                }
+                setIsSigModalOpen(false);
+              }
+            }}
+            onResetToDefault={async () => {
+              const res = await fetch('/api/documents/signature', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  docType: 'QUOTE',
+                  docId: quote.id,
+                  resetToDefault: true,
+                }),
+              });
+              if (res.ok) {
+                const data = await res.json();
+                if (data?.config) {
+                  setSigConfig(data.config);
+                  setHasCustomSig(false);
+                }
+                setIsSigModalOpen(false);
+              }
+            }}
+            onCancel={() => setIsSigModalOpen(false)}
+          />
+        </Modal>
+      )}
 
       {/* Edit Quote Modal */}
       <Modal

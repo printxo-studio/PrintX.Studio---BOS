@@ -251,7 +251,7 @@ function NewQuoteWizard() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button
             onClick={() => handleSubmitQuote('DRAFT')}
             className="btn btn-secondary btn-sm"
@@ -330,7 +330,7 @@ function NewQuoteWizard() {
                     gap: 12,
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                     <span style={{ fontWeight: 700, fontSize: 12, color: 'var(--accent-red)' }}>
                       Item #{idx + 1}
                     </span>
@@ -357,7 +357,7 @@ function NewQuoteWizard() {
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
+                  <div className="responsive-form-grid-2">
                     <div className="form-group" style={{ margin: 0 }}>
                       <label className="form-label">Part Name / SKU</label>
                       <input
@@ -385,7 +385,7 @@ function NewQuoteWizard() {
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
+                  <div className="responsive-form-grid-4">
                     <div className="form-group" style={{ margin: 0 }}>
                       <label className="form-label">Quantity</label>
                       <input
@@ -436,7 +436,7 @@ function NewQuoteWizard() {
 
           {/* Terms & Notes */}
           <div className="card">
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+            <div className="responsive-form-grid-2">
               <div className="form-group">
                 <label className="form-label">Payment Terms</label>
                 <input
@@ -486,7 +486,7 @@ function NewQuoteWizard() {
             </p>
 
             {/* Calculator Parameter Controls */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
+            <div className="responsive-form-grid-2" style={{ marginBottom: 14 }}>
               <div className="form-group" style={{ margin: 0 }}>
                 <label className="form-label" style={{ fontSize: 10.5 }}>Part Weight (g)</label>
                 <input
@@ -512,7 +512,7 @@ function NewQuoteWizard() {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
+            <div className="responsive-form-grid-2" style={{ marginBottom: 14 }}>
               <div className="form-group" style={{ margin: 0 }}>
                 <label className="form-label" style={{ fontSize: 10.5 }}>Spool Cost (₹/kg)</label>
                 <input

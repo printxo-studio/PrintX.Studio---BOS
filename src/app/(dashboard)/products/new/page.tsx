@@ -86,7 +86,7 @@ export default function NewProductPage() {
       </div>
 
       <form onSubmit={handleSubmit}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 24, alignItems: 'flex-start' }}>
+        <div className="responsive-split-layout">
           {/* LEFT COLUMN: GENERAL & MANUFACTURING */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             {/* General Info */}
@@ -109,7 +109,7 @@ export default function NewProductPage() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              <div className="responsive-form-grid-2">
                 <div className="form-group">
                   <label className="form-label">SKU (Auto-generated if blank)</label>
                   <input

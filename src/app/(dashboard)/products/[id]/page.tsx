@@ -272,7 +272,7 @@ export default function ProductDetailPage() {
 
       {/* TAB CONTENT: MANUFACTURING */}
       {activeTab === 'manufacturing' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 24 }}>
+        <div className="responsive-split-layout">
           <div className="card">
             <div className="card-header">
               <div className="card-title">
@@ -280,7 +280,7 @@ export default function ProductDetailPage() {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, fontSize: 13 }}>
+            <div className="responsive-form-grid-2" style={{ fontSize: 13 }}>
               <div style={{ padding: 10, backgroundColor: 'var(--bg-surface)', borderRadius: 4 }}>
                 <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>Recommended Material:</div>
                 <div style={{ fontWeight: 700, marginTop: 2 }}>{product.materialName || 'PLA'}</div>

@@ -22,6 +22,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import GstClawSwitch from '@/components/ui/GstClawSwitch';
+import { SignatureEditor } from '@/components/ui/SignatureEditor';
 import { formatCurrency } from '@/lib/calculations';
 
 export default function SettingsPage() {
@@ -386,7 +387,7 @@ export default function SettingsPage() {
               Tax Configuration Parameters
             </h3>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+            <div className="responsive-form-grid-2" style={{ gap: 20 }}>
               <div>
                 <label className="form-label" style={{ display: 'block', fontSize: 12, marginBottom: 6 }}>
                   GSTIN (15-Digit Goods & Services Tax Number)
@@ -628,7 +629,7 @@ export default function SettingsPage() {
           <div className="card" style={{ padding: 24 }}>
             <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 16px 0' }}>Corporate & Workshop Details</h3>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+            <div className="responsive-form-grid-2" style={{ gap: 20 }}>
               <div>
                 <label className="form-label" style={{ display: 'block', fontSize: 12, marginBottom: 6 }}>
                   Brand / Studio Name
@@ -693,7 +694,7 @@ export default function SettingsPage() {
                 <label className="form-label" style={{ display: 'block', fontSize: 12, marginBottom: 6 }}>
                   City, State, Pincode
                 </label>
-                <div style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 1fr', gap: 8 }}>
+                <div className="responsive-form-grid-3" style={{ gap: 8 }}>
                   <input
                     type="text"
                     className="form-input"
@@ -716,6 +717,53 @@ export default function SettingsPage() {
               </div>
             </div>
           </div>
+
+          {/* Studio Default E-Signature & Stamp Configurator */}
+          <div className="card" style={{ padding: 24 }}>
+            <div style={{ marginBottom: 16 }}>
+              <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 4px 0' }}>
+                Authorized Electronic Signature &amp; Company Stamp
+              </h3>
+              <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: 0 }}>
+                Configure your default company stamp or drawn signature. Automatically applies to Quotations and Invoices unless customized per document.
+              </p>
+            </div>
+            <SignatureEditor
+              config={{
+                enabled: settings.signatureEnabled ?? true,
+                imageUrl: settings.signatureImage || '',
+                signatoryName: settings.signatureSignatoryName || 'Authorized Signatory',
+                designation: settings.signatureDesignation || 'Studio Director',
+                align: settings.signatureAlign || 'right',
+                scale: typeof settings.signatureScale === 'number' ? settings.signatureScale : 1,
+                offsetX: typeof settings.signatureOffsetX === 'number' ? settings.signatureOffsetX : 0,
+                offsetY: typeof settings.signatureOffsetY === 'number' ? settings.signatureOffsetY : 0,
+              }}
+              companyName={settings.legalName || settings.companyName || 'LAYERS 3D'}
+              docLabel="Studio Default E-Signature & Stamp"
+              allowSaveAsDefault={false}
+              onSave={async (next) => {
+                const patch = {
+                  signatureEnabled: next.enabled,
+                  signatureImage: next.imageUrl,
+                  signatureSignatoryName: next.signatoryName,
+                  signatureDesignation: next.designation,
+                  signatureAlign: next.align,
+                  signatureScale: next.scale,
+                  signatureOffsetX: next.offsetX,
+                  signatureOffsetY: next.offsetY,
+                };
+                setSettings((prev: any) => ({ ...prev, ...patch }));
+                await fetch('/api/settings', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(patch),
+                });
+                setSaveSuccess(true);
+                setTimeout(() => setSaveSuccess(false), 3000);
+              }}
+            />
+          </div>
         </div>
       )}
 
@@ -732,7 +780,7 @@ export default function SettingsPage() {
               These parameters feed directly into the Section 10 & 49 calculation engine for instant cost estimations.
             </p>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+            <div className="responsive-form-grid-2" style={{ gap: 20 }}>
               <div>
                 <label className="form-label" style={{ display: 'block', fontSize: 12, marginBottom: 6 }}>
                   Commercial Electricity Rate (₹ / kWh)
@@ -838,7 +886,7 @@ export default function SettingsPage() {
               Base Currency & International Quotes
             </h3>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+            <div className="responsive-form-grid-2" style={{ gap: 20 }}>
               <div>
                 <label className="form-label" style={{ display: 'block', fontSize: 12, marginBottom: 6 }}>
                   Default Base Currency

@@ -274,6 +274,7 @@ export default function OrderDetailPage() {
 
       {/* 4 STATUS & TRACKING PILLS */}
       <div
+        className="mobile-2col-grid"
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
@@ -445,7 +446,8 @@ export default function OrderDetailPage() {
                 </div>
               </div>
 
-              <table className="data-table">
+              <div style={{ width: '100%', overflowX: 'auto' }}>
+                <table className="data-table">
                 <thead>
                   <tr>
                     <th>Item Description</th>
@@ -481,7 +483,8 @@ export default function OrderDetailPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+                </table>
+              </div>
             </div>
 
             {/* Shipping & Delivery Address Card */}

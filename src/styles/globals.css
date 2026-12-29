@@ -334,6 +334,8 @@ code, pre, .font-mono {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out, background 0.2s ease-in-out, border-color 0.2s ease-in-out;
   border: 1px solid transparent;
   outline: none;
@@ -992,6 +994,38 @@ textarea.input {
   gap: 14px;
 }
 
+.responsive-split-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: flex-start;
+}
+
+.responsive-form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.responsive-form-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.responsive-form-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.responsive-split-layout > *,
+.responsive-form-grid-2 > *,
+.responsive-form-grid-3 > *,
+.responsive-form-grid-4 > * {
+  min-width: 0;
+}
+
 /* Mobile-friendly Responsive Controls & Standardized Filter Bar */
 .topbar-search-wrap {
   position: relative;
@@ -1119,7 +1153,8 @@ textarea.input {
 }
 
 @media (max-width: 1080px) {
-  .dashboard-grid-analytics {
+  .dashboard-grid-analytics,
+  .responsive-split-layout {
     grid-template-columns: minmax(0, 1fr);
   }
   .dashboard-grid-cascade {
@@ -1197,8 +1232,53 @@ textarea.input {
     gap: 10px !important;
   }
   .modal-body .responsive-grid-2,
-  .modal-body .responsive-grid-3 {
-    grid-template-columns: 1fr !important;
+  .modal-body .responsive-grid-3,
+  .modal-body [style*="grid-template-columns"]:not(.mobile-2col-grid),
+  .responsive-form-grid-2,
+  .responsive-form-grid-3,
+  .responsive-form-grid-4 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  [style*="grid-column: span 2"],
+  [style*="grid-column:span 2"],
+  [style*="grid-column: span 3"],
+  [style*="grid-column:span 3"] {
+    grid-column: auto !important;
+  }
+  input,
+  select,
+  textarea,
+  .form-control,
+  .form-input,
+  .input {
+    font-size: 16px;
+  }
+  .btn:not(.btn-sm) {
+    min-height: 42px;
+  }
+  .btn-sm {
+    min-height: 36px;
+  }
+  .tab-btn {
+    min-height: 38px;
+    padding: 8px 14px;
+  }
+  .modal-overlay {
+    align-items: flex-end;
+    padding: 8px;
+  }
+  .modal-content {
+    border-radius: 20px;
+    max-height: 90dvh;
+    overscroll-behavior: contain;
+  }
+  .modal-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+  }
+  .floating-dock {
+    overscroll-behavior: contain;
   }
   .hide-on-mobile {
     display: none !important;

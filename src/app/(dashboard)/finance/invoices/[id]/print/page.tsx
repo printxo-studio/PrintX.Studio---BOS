@@ -3,12 +3,27 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { formatCurrency } from '@/lib/calculations';
-import { Printer } from 'lucide-react';
+import { DocumentPrintToolbar } from '@/components/ui/DocumentPrintToolbar';
+import { SignatureStampBlock } from '@/components/ui/SignatureEditor';
+import type { DocumentSignatureConfig } from '@/lib/settings';
+
+const DEFAULT_SIG: DocumentSignatureConfig = {
+  enabled: true,
+  imageUrl: '',
+  signatoryName: 'Authorized Signatory',
+  designation: 'Studio Director',
+  align: 'right',
+  scale: 1,
+  offsetX: 0,
+  offsetY: 0,
+};
 
 export default function InvoicePrintPage() {
   const params = useParams();
   const [invoice, setInvoice] = useState<any | null>(null);
   const [settings, setSettings] = useState<any | null>(null);
+  const [sigConfig, setSigConfig] = useState<DocumentSignatureConfig>(DEFAULT_SIG);
+  const [hasCustomSig, setHasCustomSig] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -16,10 +31,15 @@ export default function InvoicePrintPage() {
     Promise.all([
       fetch(`/api/finance/invoices/${params.id}`).then((res) => (res.ok ? res.json() : null)),
       fetch('/api/settings').then((res) => (res.ok ? res.json() : null)),
-    ]).then(([invData, settsData]) => {
+      fetch(`/api/documents/signature?docType=INVOICE&docId=${params.id}`).then((res) => (res.ok ? res.json() : null)),
+    ]).then(([invData, settsData, sigData]) => {
       setInvoice(invData);
       if (settsData && settsData.settings) {
         setSettings(settsData.settings);
+      }
+      if (sigData?.config) {
+        setSigConfig(sigData.config);
+        setHasCustomSig(Boolean(sigData.hasCustomOverride));
       }
       setLoading(false);
     });
@@ -49,47 +69,26 @@ export default function InvoicePrintPage() {
       }}
     >
       {/* Print Toolbar */}
-      <div
-        className="no-print print-toolbar"
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 12,
-          marginBottom: 30,
-          paddingBottom: 16,
-          borderBottom: '1px solid #e2e8f0',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ fontSize: 13, color: '#64748b' }}>
+      <DocumentPrintToolbar
+        subtitle={
+          <>
             Invoice Preview &bull; Mode:{' '}
             <strong style={{ color: isGst ? '#15803d' : '#e11d48' }}>
               {isGst ? 'Full GST Mode (Tax Invoice)' : 'Non-GST Mode (Bill of Supply)'}
             </strong>
-          </span>
-        </div>
-        <button
-          onClick={() => window.print()}
-          style={{
-            backgroundColor: '#e11d48',
-            color: '#fff',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6,
-            padding: '7px 16px',
-            borderRadius: 4,
-            cursor: 'pointer',
-            border: 'none',
-            fontWeight: 600,
-            fontSize: 13,
-          }}
-        >
-          <Printer size={15} /> Print / Save as PDF
-        </button>
-      </div>
+          </>
+        }
+        docType="INVOICE"
+        docId={String(params.id || '')}
+        docNumber={invoice.invoiceNumber}
+        companyName={settings?.legalName || settings?.companyName || 'LAYERS 3D'}
+        sigConfig={sigConfig}
+        hasCustomOverride={hasCustomSig}
+        onSigChange={(next, custom) => {
+          setSigConfig(next);
+          setHasCustomSig(custom);
+        }}
+      />
 
       {/* DOCUMENT HEADER */}
       <div
@@ -369,11 +368,10 @@ export default function InvoicePrintPage() {
           )}
         </div>
 
-        <div className="print-signature-col" style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'flex-end' }}>
-          <div style={{ width: 160, borderBottom: '1px solid #cbd5e1', marginBottom: 6 }} />
-          <div style={{ fontWeight: 800, color: '#171617' }}>For {settings?.legalName || 'LAYERS 3D'}</div>
-          <div style={{ fontSize: 10.5, color: '#64748b' }}>Authorized Signatory</div>
-        </div>
+        <SignatureStampBlock
+          config={sigConfig}
+          companyName={settings?.legalName || settings?.companyName || 'LAYERS 3D'}
+        />
       </div>
 
       {/* Print & Mobile Screen Stylesheet */}
@@ -392,8 +390,11 @@ export default function InvoicePrintPage() {
             margin-bottom: 18px !important;
             padding-bottom: 12px !important;
           }
-          .print-toolbar button {
+          .print-toolbar-actions {
             width: 100%;
+          }
+          .print-toolbar-actions button {
+            flex: 1 1 auto;
           }
           .print-doc-header {
             flex-direction: column !important;

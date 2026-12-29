@@ -91,7 +91,7 @@ export function DataTable<T extends Record<string, any>>({
     <div className="table-container">
       {/* Toolbar */}
       <div className="table-toolbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '1 1 240px', flexWrap: 'wrap', minWidth: 0 }}>
           <div className="search-input-wrapper">
             <Search size={15} />
             <input
@@ -165,6 +165,8 @@ export function DataTable<T extends Record<string, any>>({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 10,
           padding: '12px 16px',
           borderTop: '1px solid var(--border-subtle)',
           fontSize: 12.5,

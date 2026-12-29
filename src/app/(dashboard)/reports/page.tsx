@@ -386,7 +386,8 @@ export default function ReportsPage() {
               {(tables.invoices || []).length === 0 ? (
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', padding: '12px 0' }}>No invoices recorded during this period.</div>
               ) : (
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                <div style={{ width: '100%', overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, minWidth: 540 }}>
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--border-subtle)', textAlign: 'left', color: 'var(--text-muted)' }}>
                       <th style={{ padding: '8px' }}>Invoice #</th>
@@ -413,7 +414,8 @@ export default function ReportsPage() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                  </table>
+                </div>
               )}
             </div>
 
@@ -426,7 +428,8 @@ export default function ReportsPage() {
               {(tables.printJobs || []).length === 0 ? (
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', padding: '12px 0' }}>No print jobs scheduled or run during this period.</div>
               ) : (
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                <div style={{ width: '100%', overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, minWidth: 500 }}>
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--border-subtle)', textAlign: 'left', color: 'var(--text-muted)' }}>
                       <th style={{ padding: '8px' }}>Job Code</th>
@@ -451,7 +454,8 @@ export default function ReportsPage() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                  </table>
+                </div>
               )}
             </div>
 
@@ -464,7 +468,8 @@ export default function ReportsPage() {
               {(tables.qualityLog || []).length === 0 ? (
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', padding: '12px 0' }}>No QC inspections conducted during this period.</div>
               ) : (
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                <div style={{ width: '100%', overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, minWidth: 460 }}>
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--border-subtle)', textAlign: 'left', color: 'var(--text-muted)' }}>
                       <th style={{ padding: '8px' }}>QC Code</th>
@@ -487,7 +492,8 @@ export default function ReportsPage() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                  </table>
+                </div>
               )}
             </div>
           </div>

@@ -3,12 +3,27 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { COMPANY_DETAILS } from '@/lib/constants';
-import { Printer } from 'lucide-react';
+import { DocumentPrintToolbar } from '@/components/ui/DocumentPrintToolbar';
+import { SignatureStampBlock } from '@/components/ui/SignatureEditor';
+import type { DocumentSignatureConfig } from '@/lib/settings';
+
+const DEFAULT_SIG: DocumentSignatureConfig = {
+  enabled: true,
+  imageUrl: '',
+  signatoryName: 'Authorized Signatory',
+  designation: 'Studio Director',
+  align: 'right',
+  scale: 1,
+  offsetX: 0,
+  offsetY: 0,
+};
 
 export default function QuotePrintPage() {
   const params = useParams();
   const [quote, setQuote] = useState<any | null>(null);
   const [settings, setSettings] = useState<any | null>(null);
+  const [sigConfig, setSigConfig] = useState<DocumentSignatureConfig>(DEFAULT_SIG);
+  const [hasCustomSig, setHasCustomSig] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -16,10 +31,15 @@ export default function QuotePrintPage() {
     Promise.all([
       fetch(`/api/quotes/${params.id}`).then((res) => (res.ok ? res.json() : null)),
       fetch('/api/settings').then((res) => (res.ok ? res.json() : null)),
-    ]).then(([quoteData, settingsData]) => {
+      fetch(`/api/documents/signature?docType=QUOTE&docId=${params.id}`).then((res) => (res.ok ? res.json() : null)),
+    ]).then(([quoteData, settingsData, sigData]) => {
       setQuote(quoteData);
       if (settingsData && settingsData.settings) {
         setSettings(settingsData.settings);
+      }
+      if (sigData?.config) {
+        setSigConfig(sigData.config);
+        setHasCustomSig(Boolean(sigData.hasCustomOverride));
       }
       setLoading(false);
     });
@@ -48,41 +68,23 @@ export default function QuotePrintPage() {
       }}
     >
       {/* Non-printable Print Toolbar */}
-      <div
-        className="no-print print-toolbar"
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 12,
-          marginBottom: 30,
-          paddingBottom: 16,
-          borderBottom: '1px solid #e2e8f0',
+      <DocumentPrintToolbar
+        subtitle={
+          <>
+            Quotation Proposal Preview &bull; {isGst ? 'GST Mode Active' : 'Commercial Non-GST Mode'}
+          </>
+        }
+        docType="QUOTE"
+        docId={String(params.id || '')}
+        docNumber={quote.quoteNumber}
+        companyName={settings?.companyName || 'LAYERS 3D'}
+        sigConfig={sigConfig}
+        hasCustomOverride={hasCustomSig}
+        onSigChange={(next, custom) => {
+          setSigConfig(next);
+          setHasCustomSig(custom);
         }}
-      >
-        <span style={{ fontSize: 13, color: '#64748b' }}>
-          Quotation Proposal Preview &bull; {isGst ? 'GST Mode Active' : 'Commercial Non-GST Mode'}
-        </span>
-        <button
-          onClick={() => window.print()}
-          className="btn btn-primary btn-sm"
-          style={{
-            backgroundColor: '#e11d48',
-            color: '#fff',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '7px 16px',
-            borderRadius: 4,
-            cursor: 'pointer',
-            border: 'none',
-            fontWeight: 600,
-          }}
-        >
-          <Printer size={15} /> Print / Save as PDF
-        </button>
-      </div>
+      />
 
       {/* DOCUMENT HEADER */}
       <div
@@ -319,12 +321,10 @@ export default function QuotePrintPage() {
           <div>3. Final parts undergo 100% first-pass QC inspection prior to dispatch.</div>
         </div>
 
-        <div className="print-signature-col" style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#171617' }}>{settings?.companyName || 'LAYERS 3D'}</div>
-          <div style={{ marginTop: 32, borderTop: '1px solid #94a3b8', display: 'inline-block', width: 160 }}>
-            Authorized Signatory
-          </div>
-        </div>
+        <SignatureStampBlock
+          config={sigConfig}
+          companyName={settings?.companyName || 'LAYERS 3D'}
+        />
       </div>
 
       {/* Print & Mobile Screen Stylesheet */}
@@ -343,9 +343,11 @@ export default function QuotePrintPage() {
             margin-bottom: 18px !important;
             padding-bottom: 12px !important;
           }
-          .print-toolbar .btn {
+          .print-toolbar-actions {
             width: 100%;
-            justify-content: center;
+          }
+          .print-toolbar-actions button {
+            flex: 1 1 auto;
           }
           .print-doc-header {
             flex-direction: column !important;

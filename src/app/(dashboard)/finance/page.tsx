@@ -592,7 +592,7 @@ export default function FinanceHubPage() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button
             onClick={() => setIsExpenseModalOpen(true)}
             className="btn btn-secondary btn-sm"
@@ -612,7 +612,7 @@ export default function FinanceHubPage() {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(310px, 100%), 1fr))',
           gap: 20,
           marginBottom: 24,
           alignItems: 'stretch',
@@ -1120,7 +1120,7 @@ export default function FinanceHubPage() {
               Hold to Delete
             </HoldButton>
 
-            <div style={{ display: 'flex', gap: 10 }}>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -1236,7 +1236,7 @@ export default function FinanceHubPage() {
               Hold to Delete
             </HoldButton>
 
-            <div style={{ display: 'flex', gap: 10 }}>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className="btn btn-secondary"

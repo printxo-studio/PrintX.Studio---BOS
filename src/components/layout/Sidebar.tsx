@@ -82,6 +82,21 @@ export function Sidebar({
 
   const isExpanded = pinned || hovered || mobileOpen;
 
+  // Lock background page scroll & allow Escape key when mobile drawer is open
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile?.();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [mobileOpen, onCloseMobile]);
+
   // Load and listen for logo updates & user module permissions
   useEffect(() => {
     try {

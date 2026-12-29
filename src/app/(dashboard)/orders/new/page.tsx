@@ -168,7 +168,7 @@ function NewOrderWizard() {
       </div>
 
       <form onSubmit={handleSubmit}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 24, alignItems: 'flex-start' }}>
+        <div className="responsive-split-layout">
           {/* LEFT: CUSTOMER & LINE ITEMS */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             {/* Customer & Priority */}
@@ -179,7 +179,7 @@ function NewOrderWizard() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 14 }}>
+              <div className="responsive-form-grid-2">
                 <div className="form-group">
                   <label className="form-label">Client / Customer *</label>
                   <select
@@ -210,7 +210,7 @@ function NewOrderWizard() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              <div className="responsive-form-grid-2">
                 <div className="form-group" style={{ margin: 0 }}>
                   <label className="form-label">Production Target Due Date</label>
                   <input
@@ -278,7 +278,7 @@ function NewOrderWizard() {
                       )}
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
+                    <div className="responsive-form-grid-2">
                       <div className="form-group" style={{ margin: 0 }}>
                         <label className="form-label">Part Name *</label>
                         <input
@@ -301,7 +301,7 @@ function NewOrderWizard() {
                       </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+                    <div className="responsive-form-grid-3">
                       <div className="form-group" style={{ margin: 0 }}>
                         <label className="form-label">Quantity</label>
                         <input

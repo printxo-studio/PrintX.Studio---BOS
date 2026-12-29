@@ -1,6 +1,18 @@
 import { db } from './db';
 import { COMPANY_DETAILS, DEFAULT_PRICING_CONFIG } from './constants';
 
+export interface DocumentSignatureConfig {
+  enabled: boolean;
+  imageUrl: string;
+  signatoryName: string;
+  designation: string;
+  align: 'left' | 'center' | 'right';
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+  note?: string;
+}
+
 export interface SystemSettings {
   // GST & Compliance
   gstEnabled: boolean;
@@ -25,6 +37,17 @@ export interface SystemSettings {
   pincode: string;
   website: string;
   logoUrl: string;
+
+  // Electronic Signature & Authorized Stamp Defaults
+  signatureEnabled: boolean;
+  signatureImage: string;
+  signatureSignatoryName: string;
+  signatureDesignation: string;
+  signatureAlign: 'left' | 'center' | 'right';
+  signatureScale: number;
+  signatureOffsetX: number;
+  signatureOffsetY: number;
+  signatureNote: string;
 
   // Costing & Pricing Engine
   electricityRatePerKwh: number;
@@ -63,6 +86,17 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   pincode: '560058',
   website: 'https://printx.studio',
   logoUrl: '/logo.png',
+
+  // Electronic Signature & Authorized Stamp Defaults
+  signatureEnabled: true,
+  signatureImage: '',
+  signatureSignatoryName: 'Authorized Signatory',
+  signatureDesignation: 'Studio Director',
+  signatureAlign: 'right',
+  signatureScale: 1,
+  signatureOffsetX: 0,
+  signatureOffsetY: 0,
+  signatureNote: 'Electronic signature / company stamp for commercial documentation',
 
   // Pricing Engine
   electricityRatePerKwh: DEFAULT_PRICING_CONFIG.electricityRatePerKwh || 9.5,

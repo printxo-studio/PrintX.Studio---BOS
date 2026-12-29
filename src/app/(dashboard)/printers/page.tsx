@@ -318,7 +318,7 @@ export default function PrinterFarmPage() {
       </div>
 
       {/* PRINTER MACHINE CARDS GRID (Section 15) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 18 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(360px, 100%), 1fr))', gap: 18 }}>
         {filteredPrinters.map((prt) => {
           const currentJob = prt.printJobs && prt.printJobs[0];
           const failRate = prt.totalJobs > 0 ? Math.round((prt.failedJobs / prt.totalJobs) * 100) : 0;
