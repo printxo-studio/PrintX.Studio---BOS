@@ -34,7 +34,39 @@ export default function SettingsPage() {
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [autoRemoveBg, setAutoRemoveBg] = useState(true);
   const [logoPreviewBg, setLogoPreviewBg] = useState<'dark' | 'light'>('light');
+  const [clearConfirm, setClearConfirm] = useState('');
+  const [clearingData, setClearingData] = useState(false);
+  const [clearMessage, setClearMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleClearAllData = async () => {
+    setClearMessage(null);
+    if (clearConfirm.trim() !== 'CLEAR ALL DATA') {
+      setClearMessage({ type: 'err', text: 'Please type "CLEAR ALL DATA" exactly to confirm.' });
+      return;
+    }
+    setClearingData(true);
+    try {
+      const res = await fetch('/api/admin/clear-data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm: clearConfirm.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setClearConfirm('');
+        setClearMessage({ type: 'ok', text: data.message || 'All dummy/operational data cleared.' });
+        const { emitDataUpdated } = await import('@/lib/live');
+        emitDataUpdated('all');
+      } else {
+        setClearMessage({ type: 'err', text: data?.error || 'Failed to clear operational data.' });
+      }
+    } catch {
+      setClearMessage({ type: 'err', text: 'Network error while clearing data.' });
+    } finally {
+      setClearingData(false);
+    }
+  };
 
   // Background removal algorithm on client canvas
   const processImageTransparency = (file: File): Promise<Blob> => {
@@ -937,6 +969,62 @@ export default function SettingsPage() {
                   onChange={(e) => handleChange('currencySymbol', e.target.value)}
                 />
               </div>
+            </div>
+          </div>
+
+          {/* Data Management: Clear Dummy / Operational Data */}
+          <div
+            className="card"
+            style={{
+              padding: 24,
+              border: '1px solid rgba(220, 20, 60, 0.35)',
+              backgroundColor: 'var(--bg-surface)',
+            }}
+          >
+            <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 6px 0', color: 'var(--accent-red)' }}>
+              Clear All Dummy / Operational Data
+            </h3>
+            <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '0 0 14px 0', lineHeight: 1.5 }}>
+              Removes all seeded/sample operational records (orders, quotes, invoices, payments, expenses, printers, print jobs, calibrations, profiles, spools, inventory, QC inspections, defects, complaints, CAPAs, R&amp;D, shipments, tasks, SOPs, documents, customers, leads, and notifications) so you can start completely fresh with real data.
+              <br />
+              <strong>Preserved:</strong> Your login accounts, Team &amp; Access permissions, and Studio Settings.
+            </p>
+
+            {clearMessage && (
+              <div
+                style={{
+                  marginBottom: 12,
+                  padding: '10px 12px',
+                  borderRadius: 'var(--radius-sm)',
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  backgroundColor: clearMessage.type === 'ok' ? 'var(--status-success-bg)' : 'var(--status-danger-bg)',
+                  color: clearMessage.type === 'ok' ? 'var(--status-success)' : 'var(--status-danger)',
+                  border: `1px solid ${clearMessage.type === 'ok' ? 'rgba(16,185,129,0.3)' : 'var(--status-danger-border)'}`,
+                }}
+              >
+                {clearMessage.text}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                className="form-input"
+                placeholder='Type "CLEAR ALL DATA" to confirm'
+                value={clearConfirm}
+                onChange={(e) => setClearConfirm(e.target.value)}
+                style={{ maxWidth: 280, fontFamily: 'monospace' }}
+              />
+              <button
+                type="button"
+                onClick={handleClearAllData}
+                disabled={clearingData || clearConfirm.trim() !== 'CLEAR ALL DATA'}
+                className="btn btn-danger btn-sm"
+                style={{ padding: '9px 16px' }}
+              >
+                {clearingData ? 'Clearing...' : 'Clear All Operational Data'}
+              </button>
             </div>
           </div>
         </div>

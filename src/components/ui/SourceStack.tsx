@@ -47,16 +47,7 @@ export interface SourceStackProps {
   style?: CSSProperties;
 }
 
-const examples: Citation[] = [
-  {
-    publisher: 'Print Farm',
-    title: 'All printers nominal',
-    href: '/printers',
-    excerpt: 'No unacknowledged machine warnings detected across studio racks.',
-    color: '#059669',
-    icon: <HugeiconsIcon icon={ReactIcon} size="72%" color="#ffffff" strokeWidth={1.75} aria-hidden="true" />,
-  },
-];
+const examples: Citation[] = [];
 
 export default function SourceStack({
   sources = examples,

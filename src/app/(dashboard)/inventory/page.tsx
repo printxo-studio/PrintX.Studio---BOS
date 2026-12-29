@@ -71,11 +71,11 @@ export default function InventoryPage() {
   const [newItemForm, setNewItemForm] = useState({
     itemName: '',
     category: 'CONSUMABLES',
-    quantity: '10',
+    quantity: '0',
     unit: 'PCS',
-    unitCost: '150',
+    unitCost: '',
     reorderLevel: '5',
-    storageLocation: 'Shelf A - Box 2',
+    storageLocation: '',
     supplierId: '',
     notes: '',
   });

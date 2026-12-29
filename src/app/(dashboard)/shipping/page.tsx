@@ -51,11 +51,11 @@ export default function ShippingPage() {
   const [newShipmentForm, setNewShipmentForm] = useState({
     orderId: '',
     courierName: 'Delhivery',
-    trackingNumber: 'DEL-9928172635',
-    trackingUrl: 'https://www.delhivery.com/track/package/DEL-9928172635',
-    shippingCost: '350',
-    status: 'SHIPPED',
-    notes: 'Fragile carbon fiber components. High grade protective bubble wrapping applied.',
+    trackingNumber: '',
+    trackingUrl: '',
+    shippingCost: '',
+    status: 'PENDING',
+    notes: '',
   });
 
   const [editShipmentForm, setEditShipmentForm] = useState({

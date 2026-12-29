@@ -253,19 +253,14 @@ export default function ListingsManagementPage() {
       category: 'Functional & Engineering',
       sellingPrice: 999,
       compareAtPrice: '',
-      productionCost: 250,
-      stockQuantity: 50,
-      isPublished: true,
-      dimensions: '120 x 85 x 65 mm',
-      materialName: 'PLA+',
-      colorOptions: ['Matte Black', 'Studio Crimson', 'Signal White'],
-      imageUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=800',
-      images: [
-        {
-          url: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=800',
-          altText: 'Primary Angle',
-        },
-      ],
+      productionCost: 0,
+      stockQuantity: 0,
+      isPublished: false,
+      dimensions: '',
+      materialName: '',
+      colorOptions: [],
+      imageUrl: '',
+      images: [],
       description: '',
     });
     setNewColorInput('');

@@ -258,13 +258,14 @@ export default function InvoicePrintPage() {
           }}
         >
           <div style={{ fontWeight: 800, color: '#0f172a', marginBottom: 4 }}>
-            Bank & UPI Transfer Details:
+            Payment &amp; Billing Contact:
           </div>
-          <div>Bank: <strong>HDFC Bank Ltd</strong></div>
-          <div>A/C Name: <strong>PRINTXO Additive Technologies</strong></div>
-          <div>A/C Number: <strong style={{ fontFamily: 'monospace' }}>50200098765432</strong></div>
-          <div>IFSC Code: <strong style={{ fontFamily: 'monospace' }}>HDFC0001234</strong></div>
-          <div>UPI ID: <strong style={{ fontFamily: 'monospace' }}>printxo.studio@hdfcbank</strong></div>
+          <div>Account Name: <strong>{settings?.legalName || settings?.companyName || 'LAYERS 3D'}</strong></div>
+          <div>Email: <strong>{settings?.email || '—'}</strong></div>
+          <div>Phone: <strong>{settings?.phone || '—'}</strong></div>
+          <div style={{ color: '#64748b', marginTop: 4, fontSize: 10.5 }}>
+            Please reference invoice number <strong>{invoice.invoiceNumber}</strong> with your transfer.
+          </div>
         </div>
 
         {/* Totals Column */}
@@ -286,21 +287,21 @@ export default function InvoicePrintPage() {
             <>
               {invoice.cgstAmount > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #e2e8f0', paddingTop: 6 }}>
-                  <span style={{ color: '#64748b' }}>CGST (9.0%):</span>
+                  <span style={{ color: '#64748b' }}>CGST ({((settings?.defaultGstRate ?? 18) / 2).toFixed(1)}%):</span>
                   <span style={{ fontFamily: 'monospace' }}>₹{invoice.cgstAmount}</span>
                 </div>
               )}
 
               {invoice.sgstAmount > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: '#64748b' }}>SGST (9.0%):</span>
+                  <span style={{ color: '#64748b' }}>SGST ({((settings?.defaultGstRate ?? 18) / 2).toFixed(1)}%):</span>
                   <span style={{ fontFamily: 'monospace' }}>₹{invoice.sgstAmount}</span>
                 </div>
               )}
 
               {invoice.igstAmount > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #e2e8f0', paddingTop: 6 }}>
-                  <span style={{ color: '#64748b' }}>IGST (18.0%):</span>
+                  <span style={{ color: '#64748b' }}>IGST ({(settings?.defaultGstRate ?? 18).toFixed(1)}%):</span>
                   <span style={{ fontFamily: 'monospace' }}>₹{invoice.igstAmount}</span>
                 </div>
               )}

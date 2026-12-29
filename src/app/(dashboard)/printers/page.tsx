@@ -55,9 +55,9 @@ export default function PrinterFarmPage() {
 
   const [maintenanceForm, setMaintenanceForm] = useState({
     maintenanceType: 'NOZZLE_CHANGE',
-    description: 'Replaced 0.4mm nozzle with new hardened steel nozzle',
-    cost: '1200',
-    performedBy: 'PrintXO Operator',
+    description: '',
+    cost: '',
+    performedBy: '',
   });
 
   const loadPrinters = async () => {
@@ -91,10 +91,24 @@ export default function PrinterFarmPage() {
       });
       if (res.ok) {
         setIsAddPrinterOpen(false);
+        setNewPrinterForm({
+          name: '',
+          manufacturer: '',
+          model: '',
+          serialNumber: '',
+          location: '',
+          nozzleSize: '0.4',
+          nozzleType: 'Hardened Steel',
+          purchaseCost: '',
+        });
         loadPrinters();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data?.error || 'Failed to add printer');
       }
     } catch (err) {
       console.error(err);
+      alert('Network error adding printer');
     }
   };
 
@@ -112,20 +126,29 @@ export default function PrinterFarmPage() {
       });
       if (res.ok) {
         setIsMaintenanceOpen(false);
+        setMaintenanceForm({ maintenanceType: 'NOZZLE_CHANGE', description: '', cost: '', performedBy: '' });
         loadPrinters();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data?.error || 'Failed to log maintenance');
       }
     } catch (err) {
       console.error(err);
+      alert('Network error logging maintenance');
     }
   };
 
   const handleStatusChange = async (printerId: string, status: string) => {
     try {
-      await fetch(`/api/printers/${printerId}`, {
+      const res = await fetch(`/api/printers/${printerId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status }),
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        alert(data?.error || 'Failed to update printer status');
+      }
       loadPrinters();
     } catch (err) {
       console.error(err);
@@ -159,7 +182,8 @@ export default function PrinterFarmPage() {
         setIsEditPrinterOpen(false);
         loadPrinters();
       } else {
-        alert('Failed to update printer');
+        const data = await res.json().catch(() => ({}));
+        alert(data?.error || 'Failed to update printer');
       }
     } catch (err) {
       console.error(err);
@@ -167,13 +191,21 @@ export default function PrinterFarmPage() {
     }
   };
 
-  const performDeletePrinter = async (id: string) => {
+  const performDeletePrinter = async (id: string, force = false) => {
     try {
-      const res = await fetch(`/api/printers/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/printers/${id}${force ? '?force=true' : ''}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         loadPrinters();
+      } else if (res.status === 409 && data?.canForceDelete && !force) {
+        const proceed = confirm(
+          `${data.error}\n\nDo you want to delete those linked records too and permanently remove this printer?`
+        );
+        if (proceed) {
+          await performDeletePrinter(id, true);
+        }
       } else {
-        alert('Failed to delete printer. It may have associated print jobs or maintenance history.');
+        alert(data?.error || 'Failed to delete printer.');
       }
     } catch (err) {
       console.error(err);

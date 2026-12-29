@@ -81,17 +81,17 @@ export default function FilamentPage() {
 
   // Forms
   const [newSpoolForm, setNewSpoolForm] = useState({
-    brand: 'Polymaker',
+    brand: '',
     material: 'PLA',
-    series: 'PolyLite',
-    color: 'Matte Black',
+    series: '',
+    color: '',
     colorHex: '#18181b',
     diameter: '1.75',
     initialWeightG: '1000',
-    spoolCost: '1850',
-    supplier: 'MakerBazaar India',
-    batchLotNumber: 'LOT-2026-08',
-    storageLocation: 'Drybox Rack A1',
+    spoolCost: '',
+    supplier: '',
+    batchLotNumber: '',
+    storageLocation: '',
     dryingStatus: 'DRIED',
     reorderLevelG: '200',
   });

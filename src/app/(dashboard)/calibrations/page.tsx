@@ -72,20 +72,20 @@ export default function CalibrationsPage() {
   // Forms
   const [newCalForm, setNewCalForm] = useState({
     printerId: '',
-    material: 'PA-CF',
-    brand: 'Bambu Lab',
+    material: '',
+    brand: '',
     nozzleSize: '0.4',
     calibrationType: 'PRESSURE_ADVANCE',
-    parameterName: 'PA (K-Factor)',
-    previousValue: '0.025',
-    testValue: '0.015 - 0.040',
-    measuredValue: '0.022',
-    recommendedValue: '0.022',
-    tolerance: '±0.002',
+    parameterName: '',
+    previousValue: '',
+    testValue: '',
+    measuredValue: '',
+    recommendedValue: '',
+    tolerance: '',
     result: 'PASSED',
-    operator: 'PrintXO Lead Engineer',
-    approvalStatus: 'APPROVED',
-    notes: 'Clean corners on 45° test piece. Zero blobbing at direction changes.',
+    operator: '',
+    approvalStatus: 'DRAFT',
+    notes: '',
   });
 
   const loadData = async () => {
