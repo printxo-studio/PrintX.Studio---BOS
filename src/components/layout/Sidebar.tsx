@@ -30,6 +30,17 @@ import {
   PinOff,
   Store,
   X,
+  Globe,
+  Package,
+  FolderTree,
+  Palette,
+  ShoppingCart,
+  Heart,
+  UploadCloud,
+  FileSpreadsheet,
+  MessageSquare,
+  Megaphone,
+  TrendingUp,
 } from 'lucide-react';
 import { NAVIGATION_MODULES } from '@/lib/constants';
 import { SIDEBAR_GROUP_TO_ACCESS } from '@/lib/permissions';
@@ -43,6 +54,17 @@ const ICON_MAP: Record<string, any> = {
   FileText,
   ShoppingBag,
   Store,
+  Globe,
+  Package,
+  FolderTree,
+  Palette,
+  ShoppingCart,
+  Heart,
+  UploadCloud,
+  FileSpreadsheet,
+  MessageSquare,
+  Megaphone,
+  TrendingUp,
   Cpu,
   Box,
   Printer,
@@ -306,7 +328,12 @@ export function Sidebar({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
               {modules.map((mod) => {
                 const IconComponent = ICON_MAP[mod.icon] || Box;
-                const isActive = pathname === mod.path || (mod.path !== '/' && pathname.startsWith(mod.path));
+                const isActive =
+                  mod.path === '/'
+                    ? pathname === '/'
+                    : mod.path === '/website'
+                    ? pathname === '/website'
+                    : pathname === mod.path || pathname.startsWith(`${mod.path}/`);
 
                 return (
                   <Link

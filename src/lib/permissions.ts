@@ -1,6 +1,7 @@
 export const ACCESS_MODULE_GROUPS = [
   { id: 'overview', label: 'Overview', desc: 'Executive Dashboard & Command Center', paths: ['/', '/command-center'] },
   { id: 'sales', label: 'Sales & Commercial', desc: 'CRM, Customers, Quotes, Orders & Store Listings', paths: ['/crm', '/customers', '/quotes', '/orders', '/listings'] },
+  { id: 'website', label: 'Website Management', desc: 'Storefront Dashboard, Web Customers, Products, Categories, Materials, Orders, Wishlists, Custom Requests, Reviews & Analytics', paths: ['/website'] },
   { id: 'manufacturing', label: 'Manufacturing', desc: 'Production, Products/CAD, Printers, Filament & Inventory', paths: ['/production', '/products', '/printers', '/filament', '/inventory'] },
   { id: 'quality', label: 'Quality & Engineering', desc: 'Quality/TQM, Calibrations, Print Profiles & R&D', paths: ['/quality', '/calibrations', '/print-profiles', '/rnd'] },
   { id: 'operations', label: 'Operations & Finance', desc: 'Shipping, Finance/Invoices, Tasks & Documents/SOPs', paths: ['/shipping', '/finance', '/tasks', '/documents'] },
@@ -11,11 +12,11 @@ export const ACCESS_MODULE_GROUPS = [
 export const ROLE_DEFAULT_MODULES: Record<string, string[]> = {
   OWNER: ['ALL'],
   ADMIN: ['ALL'],
-  MANAGER: ['overview', 'sales', 'manufacturing', 'quality', 'operations', 'analytics'],
+  MANAGER: ['overview', 'sales', 'website', 'manufacturing', 'quality', 'operations', 'analytics'],
   PRODUCTION: ['overview', 'manufacturing', 'quality'],
   DESIGNER: ['overview', 'manufacturing', 'quality'],
   QUALITY: ['overview', 'manufacturing', 'quality'],
-  SALES: ['overview', 'sales', 'analytics'],
+  SALES: ['overview', 'sales', 'website', 'analytics'],
   FINANCE: ['overview', 'operations', 'analytics'],
   VIEWER: ['overview', 'analytics'],
 };
@@ -24,6 +25,7 @@ export const ROLE_DEFAULT_MODULES: Record<string, string[]> = {
 export const SIDEBAR_GROUP_TO_ACCESS: Record<string, string> = {
   Overview: 'overview',
   'Sales & Commercial': 'sales',
+  'Website Management': 'website',
   Manufacturing: 'manufacturing',
   'Quality & Engineering': 'quality',
   'Operations & Finance': 'operations',
