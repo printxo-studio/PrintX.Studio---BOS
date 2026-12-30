@@ -76,7 +76,13 @@ function LoginForm() {
         }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = { error: rawText || `Authentication request failed (HTTP ${res.status})` };
+      }
 
       if (!res.ok) {
         throw new Error(data.error || 'Authentication failed. Please verify credentials.');

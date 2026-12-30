@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -52,20 +53,20 @@ export default function PrintProfilesPage() {
 
   // Forms
   const [newProfileForm, setNewProfileForm] = useState({
-    name: 'Bambu PA-CF High Tensile Structural',
-    printerModel: 'Bambu Lab X1-Carbon',
-    material: 'PA-CF',
+    name: '',
+    printerModel: '',
+    material: 'PLA',
     nozzleSize: '0.4',
-    layerHeight: '0.16',
-    wallLoops: '4',
-    topLayers: '5',
-    bottomLayers: '4',
-    infillPercent: '35',
+    layerHeight: '0.2',
+    wallLoops: '3',
+    topLayers: '4',
+    bottomLayers: '3',
+    infillPercent: '20',
     infillPattern: 'Gyroid',
-    printSpeed: '120',
-    nozzleTemp: '285',
-    bedTemp: '90',
-    coolingFanSpeed: '20',
+    printSpeed: '150',
+    nozzleTemp: '215',
+    bedTemp: '60',
+    coolingFanSpeed: '100',
     retractionDistance: '0.8',
     retractionSpeed: '30',
     supportType: 'Tree',
@@ -79,7 +80,7 @@ export default function PrintProfilesPage() {
   const loadProfiles = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/print-profiles?material=${materialFilter}&status=${statusFilter}`);
+      const res = await fetch(`/api/print-profiles?material=${materialFilter}&status=${statusFilter}`, { cache: 'no-store' });
       if (res.ok) setProfiles(await res.json());
     } catch (err) {
       console.error('Failed to load print profiles:', err);
@@ -91,6 +92,11 @@ export default function PrintProfilesPage() {
   useEffect(() => {
     loadProfiles();
   }, [materialFilter, statusFilter]);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void loadProfiles();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleCreateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,7 +128,7 @@ export default function PrintProfilesPage() {
       infillPattern: profile.infillPattern || 'Gyroid',
       nozzleTemp: profile.nozzleTemp || 220,
       bedTemp: profile.bedTemp || 60,
-      wallCount: profile.wallCount || profile.wallLoops || 3,
+      wallLoops: profile.wallLoops || 3,
       notes: profile.notes || '',
     });
     setIsEditModalOpen(true);
@@ -296,7 +302,17 @@ export default function PrintProfilesPage() {
         />
         <KPICard
           label="Primary Slicer"
-          value="OrcaSlicer"
+          value={
+            profiles.length > 0
+              ? Object.entries(
+                  profiles.reduce<Record<string, number>>((acc, p) => {
+                    const name = p.slicerName || 'OrcaSlicer';
+                    acc[name] = (acc[name] || 0) + 1;
+                    return acc;
+                  }, {})
+                ).sort((a, b) => b[1] - a[1])[0][0]
+              : 'None'
+          }
           subtext="Engineering standard"
           icon={FileCode2}
         />
@@ -1094,8 +1110,8 @@ export default function PrintProfilesPage() {
               <input
                 type="number"
                 step="1"
-                value={editProfileForm.wallCount || ''}
-                onChange={(e) => setEditProfileForm({ ...editProfileForm, wallCount: parseInt(e.target.value) || 3 })}
+                value={editProfileForm.wallLoops ?? ''}
+                onChange={(e) => setEditProfileForm({ ...editProfileForm, wallLoops: parseInt(e.target.value) || 3 })}
                 style={{
                   width: '100%',
                   padding: '8px 12px',

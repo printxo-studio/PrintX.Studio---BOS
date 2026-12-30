@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import {
   BarChart3,
@@ -53,7 +54,7 @@ export default function AnalyticsPage() {
   const fetchAnalytics = async (selectedRange: string) => {
     try {
       setLoading(true);
-      const res = await fetch(`/api/analytics?range=${selectedRange}`);
+      const res = await fetch(`/api/analytics?range=${selectedRange}`, { cache: 'no-store' });
       const json = await res.json();
       if (json.success) {
         setData(json);
@@ -68,6 +69,11 @@ export default function AnalyticsPage() {
   useEffect(() => {
     fetchAnalytics(range);
   }, [range]);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void fetchAnalytics(range);
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const exportCSV = () => {
     if (!data) return;
@@ -420,7 +426,7 @@ export default function AnalyticsPage() {
                         {formatCurrency(client.lifetimeValue)}
                       </td>
                       <td style={{ padding: '12px', textAlign: 'center' }}>
-                        <span style={{ color: '#f59e0b', fontWeight: 600 }}>★ {client.rating.toFixed(1)}</span>
+                        <span style={{ color: '#f59e0b', fontWeight: 600 }}>★ {(client.rating ?? 0).toFixed(1)}</span>
                       </td>
                     </tr>
                   ))}

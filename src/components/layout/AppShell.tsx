@@ -52,6 +52,18 @@ export function AppShell({ children }: AppShellProps) {
     } catch {}
   };
 
+  // Global Ctrl+K / Cmd+K shortcut to toggle Command Palette
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   // Close mobile drawer on route change
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -83,7 +95,10 @@ export function AppShell({ children }: AppShellProps) {
         {/* Floating Topbar */}
         <Topbar
           onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
-          onOpenQuickAdd={() => setIsQuickAddOpen(true)}
+          onOpenQuickAdd={() => {
+            setQuickAddInitialType(null);
+            setIsQuickAddOpen(true);
+          }}
           onToggleMobileMenu={() => setMobileMenuOpen((prev) => !prev)}
         />
 
@@ -95,7 +110,10 @@ export function AppShell({ children }: AppShellProps) {
       <CommandPalette
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
-        onOpenQuickAdd={() => setIsQuickAddOpen(true)}
+        onOpenQuickAdd={(type?: string) => {
+          setQuickAddInitialType(type || null);
+          setIsQuickAddOpen(true);
+        }}
       />
 
       {/* Global Quick Add Action Modal */}

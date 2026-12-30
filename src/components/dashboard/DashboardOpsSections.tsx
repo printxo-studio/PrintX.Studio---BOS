@@ -25,6 +25,7 @@ interface DashboardOpsSectionsProps {
   displayJobs: any[];
   tasks: any[];
   notifications: any[];
+  unreadAlertsCount?: number;
 }
 
 function SubSectionToggle({
@@ -66,6 +67,7 @@ export function DashboardOpsSections({
   displayJobs,
   tasks,
   notifications,
+  unreadAlertsCount,
 }: DashboardOpsSectionsProps) {
   const [printersView, setPrintersView] = useState<'list' | 'matrix'>('list');
   const [ordersView, setOrdersView] = useState<'list' | 'matrix'>('list');
@@ -383,14 +385,16 @@ export function DashboardOpsSections({
             >
               {displayJobs.map((job) => {
                 const progressPct =
-                  job.status === 'COMPLETED'
+                  typeof job.progressPct === 'number'
+                    ? Math.min(100, Math.max(0, job.progressPct))
+                    : job.status === 'COMPLETED'
                     ? 100
                     : job.status === 'PRINTING'
-                    ? 62
-                    : job.status === 'SCHEDULED'
                     ? 25
+                    : job.status === 'SCHEDULED'
+                    ? 20
                     : job.status === 'QUEUED'
-                    ? 10
+                    ? 8
                     : 0;
                 return (
                   <div
@@ -527,11 +531,16 @@ export function DashboardOpsSections({
                 <span>Active Farm Alerts</span>
               </div>
               <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>
-                {notifications.length} Unread
+                {typeof unreadAlertsCount === 'number' ? unreadAlertsCount : notifications.length} Unread
               </span>
             </div>
 
-            <AlertsStack notifications={notifications} defaultOpen={true} width="100%" />
+            <AlertsStack
+              notifications={notifications}
+              defaultOpen={true}
+              collapseOnOutsideClick={false}
+              width="100%"
+            />
           </div>
         </div>
       </div>

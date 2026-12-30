@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -65,21 +66,21 @@ export default function RndPage() {
 
   // Forms
   const [newExpForm, setNewExpForm] = useState({
-    title: 'Carbon Fiber Annealing & Interlayer Shear Strength Optimization',
-    objective: 'Increase Z-axis layer tensile strength from 28 MPa to >45 MPa using high-temperature convection annealing.',
-    hypothesis: 'Baking printed PA-CF components at 130°C for 4 hours will relax internal residual stresses and induce secondary polymer crystallization.',
+    title: '',
+    objective: '',
+    hypothesis: '',
     productId: '',
-    material: 'PA-CF',
-    variablesTested: 'Annealing temperature (110°C, 130°C, 150°C) and ramp-down cooling rate.',
-    controlValues: 'Unannealed as-printed tensile bar: 28.4 MPa yield strength.',
-    testValues: '130°C for 4h followed by 0.5°C/min slow chamber cooling.',
-    measurements: 'Measured yield tensile strength: 49.2 MPa (+73% increase). Dimensional shrinkage: 0.4% in X/Y, 0.2% in Z.',
-    resultsSummary: 'Exceeded target strength. Zero visual warping or surface blister formation.',
+    material: '',
+    variablesTested: '',
+    controlValues: '',
+    testValues: '',
+    measurements: '',
+    resultsSummary: '',
     failureOccurred: false,
-    cost: '3450',
-    conclusion: 'Protocol validated. Mandatory for all aerospace drone components before delivery.',
-    recommendedSettings: 'Oven: 130°C | Dwell: 240 mins | Cooling: Chamber slow cool to <50°C',
-    status: 'VALIDATED',
+    cost: '',
+    conclusion: '',
+    recommendedSettings: '',
+    status: 'TESTING',
   });
 
   const [editExpForm, setEditExpForm] = useState({
@@ -102,8 +103,8 @@ export default function RndPage() {
     setLoading(true);
     try {
       const [expRes, prodRes] = await Promise.all([
-        fetch(`/api/rnd?status=${statusFilter}`),
-        fetch('/api/products'),
+        fetch(`/api/rnd?status=${statusFilter}`, { cache: 'no-store' }),
+        fetch('/api/products', { cache: 'no-store' }),
       ]);
 
       if (expRes.ok) setExperiments(await expRes.json());
@@ -118,6 +119,11 @@ export default function RndPage() {
   useEffect(() => {
     loadData();
   }, [statusFilter]);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void loadData();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleCreateExperiment = async (e: React.FormEvent) => {
     e.preventDefault();

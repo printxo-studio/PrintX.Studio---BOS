@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -45,7 +46,7 @@ export default function QuotesListPage() {
   const fetchQuotes = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/quotes');
+      const res = await fetch('/api/quotes', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         setQuotes(data);
@@ -60,6 +61,11 @@ export default function QuotesListPage() {
   useEffect(() => {
     fetchQuotes();
   }, []);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void fetchQuotes();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleDuplicate = async (quoteId: string) => {
     try {
@@ -148,7 +154,7 @@ export default function QuotesListPage() {
   };
 
   // Metrics
-  const totalQuoteValue = quotes.reduce((sum, q) => sum + q.grandTotal, 0);
+  const totalQuoteValue = quotes.filter((q) => q.status !== 'REJECTED' && q.status !== 'EXPIRED').reduce((sum, q) => sum + (q.grandTotal || 0), 0);
   const acceptedQuotes = quotes.filter((q) => q.status === 'ACCEPTED' || q.status === 'CONVERTED');
   const acceptedValue = acceptedQuotes.reduce((sum, q) => sum + q.grandTotal, 0);
   const conversionRate = quotes.length > 0 ? Math.round((acceptedQuotes.length / quotes.length) * 100) : 0;
@@ -512,7 +518,7 @@ export default function QuotesListPage() {
           columns={columns}
           data={filteredQuotes}
           searchPlaceholder="Search quotes by number, customer, company..."
-          searchKeys={['quoteNumber']}
+          searchKeys={['quoteNumber', 'customer']}
           pageSize={10}
         />
       )}

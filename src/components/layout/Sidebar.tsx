@@ -45,6 +45,7 @@ import {
 import { NAVIGATION_MODULES } from '@/lib/constants';
 import { SIDEBAR_GROUP_TO_ACCESS } from '@/lib/permissions';
 import { useTheme } from './ThemeProvider';
+import { apiFetch, useLiveRefresh } from '@/lib/live';
 
 const ICON_MAP: Record<string, any> = {
   LayoutDashboard,
@@ -101,8 +102,28 @@ export function Sidebar({
   const [hovered, setHovered] = useState(false);
   const [logoUrl, setLogoUrl] = useState<string>('/logo.png');
   const [userAccess, setUserAccess] = useState<{ role?: string; allowedModules?: string[] }>({});
+  const [fleetSummary, setFleetSummary] = useState<{ online: number; total: number } | null>(null);
 
   const isExpanded = pinned || hovered || mobileOpen;
+
+  // Live farm fleet status for sidebar indicator
+  const loadFleetSummary = React.useCallback(async () => {
+    try {
+      const res = await apiFetch('/api/printers');
+      if (!res.ok) return;
+      const list = await res.json();
+      if (Array.isArray(list)) {
+        const online = list.filter((p: any) => p.status !== 'OFFLINE' && p.status !== 'ERROR').length;
+        setFleetSummary({ online, total: list.length });
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    loadFleetSummary();
+  }, [loadFleetSummary]);
+
+  useLiveRefresh(loadFleetSummary, { intervalMs: 20000, scopes: ['printers', 'production', 'all'] });
 
   // Lock background page scroll & allow Escape key when mobile drawer is open
   useEffect(() => {
@@ -122,23 +143,25 @@ export function Sidebar({
   // Load and listen for logo updates & user module permissions
   useEffect(() => {
     try {
-      localStorage.removeItem('printxo_custom_logo');
       const savedLogo = localStorage.getItem('layers3d_custom_logo');
       if (savedLogo) {
         setLogoUrl(savedLogo);
       }
     } catch {}
 
-    fetch('/api/settings')
-      .then((res) => res.json())
+    apiFetch('/api/settings')
+      .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.settings?.logoUrl) {
           setLogoUrl(data.settings.logoUrl);
+          try {
+            localStorage.setItem('layers3d_custom_logo', data.settings.logoUrl);
+          } catch {}
         }
       })
       .catch(() => {});
 
-    fetch('/api/auth/me')
+    apiFetch('/api/auth/me')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.authenticated && data?.user) {
@@ -353,7 +376,7 @@ export function Sidebar({
                       fontWeight: isActive ? 600 : 500,
                       color: isActive ? '#FFFFFF' : 'var(--text-secondary)',
                       backgroundColor: isActive ? 'var(--accent-red)' : 'transparent',
-                      boxShadow: isActive ? '0 6px 14px rgba(220, 20, 60, 0.25)' : 'none',
+                      boxShadow: isActive ? '0 6px 14px var(--accent-red-glow)' : 'none',
                       transition: 'all var(--transition-fast)',
                       whiteSpace: 'nowrap',
                     }}
@@ -424,7 +447,12 @@ export function Sidebar({
               width: 9,
               height: 9,
               borderRadius: '50%',
-              backgroundColor: 'var(--status-success)',
+              backgroundColor:
+                fleetSummary && fleetSummary.total > 0 && fleetSummary.online === 0
+                  ? 'var(--status-danger)'
+                  : fleetSummary && fleetSummary.online < fleetSummary.total
+                  ? 'var(--status-warning)'
+                  : 'var(--status-success)',
               border: '2px solid var(--bg-card)',
             }}
           />
@@ -446,7 +474,12 @@ export function Sidebar({
             <div
               style={{
                 fontSize: 11,
-                color: 'var(--status-success)',
+                color:
+                  fleetSummary && fleetSummary.total > 0 && fleetSummary.online === 0
+                    ? 'var(--status-danger)'
+                    : fleetSummary && fleetSummary.online < fleetSummary.total
+                    ? 'var(--status-warning)'
+                    : 'var(--status-success)',
                 fontWeight: 600,
                 display: 'flex',
                 alignItems: 'center',
@@ -458,10 +491,17 @@ export function Sidebar({
                   width: 6,
                   height: 6,
                   borderRadius: '50%',
-                  backgroundColor: 'var(--status-success)',
+                  backgroundColor:
+                    fleetSummary && fleetSummary.total > 0 && fleetSummary.online === 0
+                      ? 'var(--status-danger)'
+                      : fleetSummary && fleetSummary.online < fleetSummary.total
+                      ? 'var(--status-warning)'
+                      : 'var(--status-success)',
                 }}
               />
-              Farm Online
+              {fleetSummary
+                ? `${fleetSummary.online}/${fleetSummary.total} Printers Online`
+                : 'Syncing Farm...'}
             </div>
           </div>
         )}

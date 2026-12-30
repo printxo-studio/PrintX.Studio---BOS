@@ -25,8 +25,11 @@ import {
   ChevronRight,
   Check,
   TrendingUp,
+  LayoutGrid,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { formatCurrency } from '@/lib/calculations';
+import { QuickAppsCard } from '@/components/dashboard/QuickAppsCard';
 
 export interface MonthlyPoint {
   month: string;
@@ -71,6 +74,7 @@ export interface FlowSnapshot {
 interface DashboardAnalyticsProps {
   monthlyData: MonthlyPoint[];
   orderBreakdown: BreakdownSlice[];
+  commercialBreakdown?: BreakdownSlice[];
   jobBreakdown: BreakdownSlice[];
   printers: PrinterSnapshot[];
   flow: FlowSnapshot;
@@ -79,14 +83,16 @@ interface DashboardAnalyticsProps {
 export function DashboardAnalytics({
   monthlyData,
   orderBreakdown,
+  commercialBreakdown,
   jobBreakdown,
   printers,
   flow,
 }: DashboardAnalyticsProps) {
+  const [heroStackTab, setHeroStackTab] = useState<'apps' | 'filters'>('apps');
   const [periodFilter, setPeriodFilter] = useState<'all' | 'month' | 'quarter'>('month');
   const [focusTag, setFocusTag] = useState<'overview' | 'commercial' | 'production'>('overview');
   const [selectedPrinterIds, setSelectedPrinterIds] = useState<string[]>(() =>
-    printers.slice(0, 3).map((p) => p.id)
+    printers.map((p) => p.id)
   );
   const [hoveredFlow, setHoveredFlow] = useState<string | null>(null);
 
@@ -95,6 +101,17 @@ export function DashboardAnalytics({
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
   };
+
+  // Filtered printers summary (actually drives UI metrics!)
+  const activeSelectedPrinters = useMemo(() => {
+    if (!selectedPrinterIds.length) return [];
+    return printers.filter((p) => selectedPrinterIds.includes(p.id));
+  }, [printers, selectedPrinterIds]);
+
+  const selectedPrintHours = useMemo(
+    () => Math.round(activeSelectedPrinters.reduce((s, p) => s + (p.totalPrintHours || 0), 0) * 10) / 10,
+    [activeSelectedPrinters]
+  );
 
   // Filtered monthly series for the Monthly Balance chart
   const visibleMonthlyData = useMemo(() => {
@@ -110,15 +127,25 @@ export function DashboardAnalytics({
     );
   }, [visibleMonthlyData]);
 
-  // Donut slices
-  const activeSlices = focusTag === 'production' ? jobBreakdown : orderBreakdown;
-  const activeTotal = focusTag === 'production' ? flow.totalJobs : flow.totalOrders;
+  // Donut slices driven by focusTag
+  const activeSlices =
+    focusTag === 'production'
+      ? jobBreakdown
+      : focusTag === 'commercial' && commercialBreakdown
+      ? commercialBreakdown
+      : orderBreakdown;
+  const activeTotal =
+    focusTag === 'production'
+      ? flow.totalJobs
+      : focusTag === 'commercial' && commercialBreakdown
+      ? commercialBreakdown.reduce((s, sl) => s + sl.value, 0)
+      : flow.totalOrders;
   const nonZeroSlices = activeSlices.filter((s) => s.value > 0);
   const displaySlices =
     nonZeroSlices.length > 0
       ? nonZeroSlices
       : [{ name: 'No Data', value: 1, color: 'var(--border-default)' }];
-  const topSlice = nonZeroSlices[0];
+  const topSlice = nonZeroSlices.length > 0 ? nonZeroSlices.reduce((best, cur) => (cur.value > best.value ? cur : best)) : undefined;
   const topSlicePct =
     topSlice && activeTotal > 0 ? Math.round((topSlice.value / activeTotal) * 100) : 0;
 
@@ -365,17 +392,35 @@ export function DashboardAnalytics({
                 style={{
                   position: 'absolute',
                   left: '41.5%',
-                  top: 150,
+                  top: 44,
                   backgroundColor: 'var(--bg-card)',
                   border: '1px solid var(--border-subtle)',
                   borderRadius: 12,
-                  padding: '7px 12px',
+                  padding: '6px 12px',
                   boxShadow: 'var(--shadow-sm)',
                 }}
               >
                 <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 500 }}>Collected Payments</div>
-                <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--status-info)' }}>
                   {formatCurrency(flow.paidAmount)}
+                </div>
+              </div>
+
+              <div
+                style={{
+                  position: 'absolute',
+                  left: '41.5%',
+                  top: 156,
+                  backgroundColor: 'var(--bg-card)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 12,
+                  padding: '6px 12px',
+                  boxShadow: 'var(--shadow-sm)',
+                }}
+              >
+                <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 500 }}>Awaiting Settlement</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--status-warning)' }}>
+                  {formatCurrency(flow.pendingReceivables)}
                 </div>
               </div>
 
@@ -439,162 +484,310 @@ export function DashboardAnalytics({
           </div>
         </div>
 
-        {/* Right: Cascade-Style Floating Filters Card */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <h3 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>Filters</h3>
-            <SlidersHorizontal size={16} color="var(--text-muted)" />
+        {/* Right: Interactive Card Stack (Quick Apps default on top + Filters behind) */}
+        <div
+          style={{
+            position: 'relative',
+            display: 'flex',
+            flexDirection: 'column',
+            paddingBottom: 14,
+            minHeight: 365,
+          }}
+        >
+          {/* Peeking Back Card in Stack (click to swap) */}
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => setHeroStackTab((prev) => (prev === 'apps' ? 'filters' : 'apps'))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setHeroStackTab((prev) => (prev === 'apps' ? 'filters' : 'apps'));
+              }
+            }}
+            title={heroStackTab === 'apps' ? 'Bring Filters card to front' : 'Bring Quick Apps card to front'}
+            style={{
+              position: 'absolute',
+              top: 12,
+              left: 12,
+              right: 12,
+              bottom: 0,
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: 'var(--bg-surface-elevated)',
+              border: '1px solid var(--border-default)',
+              boxShadow: 'var(--shadow-sm)',
+              zIndex: 1,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'center',
+              paddingBottom: 2,
+              transition: 'transform 160ms ease, border-color 160ms ease',
+            }}
+          >
+            <span
+              style={{
+                fontSize: 10,
+                fontWeight: 700,
+                letterSpacing: '0.04em',
+                textTransform: 'uppercase',
+                color: 'var(--text-muted)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+              }}
+            >
+              {heroStackTab === 'apps' ? (
+                <>
+                  <SlidersHorizontal size={10} /> Filters
+                </>
+              ) : (
+                <>
+                  <LayoutGrid size={10} /> Quick Apps
+                </>
+              )}
+            </span>
           </div>
 
-          {/* Time Period Pills */}
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 8 }}>
-              Time period
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {[
-                { id: 'month', label: '6 Months' },
-                { id: 'quarter', label: 'Quarter' },
-                { id: 'all', label: 'All time' },
-              ].map((p) => {
-                const active = periodFilter === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setPeriodFilter(p.id as any)}
-                    style={{
-                      padding: '6px 14px',
-                      borderRadius: 'var(--radius-full)',
-                      border: active ? '1px solid var(--pill-active-bg)' : '1px solid var(--border-default)',
-                      backgroundColor: active ? 'var(--pill-active-bg)' : 'var(--bg-surface)',
-                      color: active ? 'var(--pill-active-text)' : 'var(--text-secondary)',
-                      fontSize: 12,
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      transition: 'all var(--transition-fast)',
-                    }}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Farm Machines Checklist */}
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 8 }}>
-              Farm Printers
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {printers.slice(0, 3).map((prt) => {
-                const checked = selectedPrinterIds.includes(prt.id);
-                return (
-                  <div
-                    key={prt.id}
-                    onClick={() => togglePrinter(prt.id)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '8px 10px',
-                      borderRadius: 12,
-                      backgroundColor: 'var(--bg-surface-elevated)',
-                      border: '1px solid var(--border-subtle)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                      <div
-                        style={{
-                          width: 34,
-                          height: 24,
-                          borderRadius: 6,
-                          backgroundColor: prt.status === 'PRINTING' ? 'var(--accent-red)' : '#171617',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          color: '#FFFFFF',
-                          flexShrink: 0,
-                        }}
-                      >
-                        <Printer size={13} />
-                      </div>
-                      <div style={{ minWidth: 0 }}>
-                        <div
-                          style={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: 'var(--text-primary)',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                          }}
+          {/* Active Top Card in Stack */}
+          <div
+            className="card"
+            style={{
+              position: 'relative',
+              zIndex: 2,
+              flex: 1,
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              padding: '18px 20px',
+            }}
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              {heroStackTab === 'apps' ? (
+                <motion.div
+                  key="stack-apps"
+                  initial={{ opacity: 0, y: 8, scale: 0.985 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -8, scale: 0.985 }}
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                  style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}
+                >
+                  <QuickAppsCard
+                    embedded
+                    headerExtra={
+                      <div className="pill-group" style={{ padding: 2 }}>
+                        <button
+                          type="button"
+                          onClick={() => setHeroStackTab('apps')}
+                          className="pill-btn active"
+                          style={{ padding: '3px 9px', fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4 }}
                         >
-                          {prt.name}
-                        </div>
-                        <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-                          {prt.nozzleSize}mm &bull; {prt.status}
-                        </div>
+                          <LayoutGrid size={11} /> Apps
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setHeroStackTab('filters')}
+                          className="pill-btn"
+                          style={{ padding: '3px 9px', fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                        >
+                          <SlidersHorizontal size={11} /> Filters
+                        </button>
                       </div>
+                    }
+                  />
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="stack-filters"
+                  initial={{ opacity: 0, y: 8, scale: 0.985 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -8, scale: 0.985 }}
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                  style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 15, minHeight: 0 }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <SlidersHorizontal size={16} color="var(--accent-red)" />
+                      <h3 style={{ fontSize: 15.5, fontWeight: 700, margin: 0 }}>Filters</h3>
                     </div>
-
-                    <div
-                      style={{
-                        width: 18,
-                        height: 18,
-                        borderRadius: 5,
-                        backgroundColor: checked ? '#2563EB' : 'transparent',
-                        border: checked ? '1px solid #2563EB' : '1px solid var(--border-strong)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: '#FFFFFF',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {checked && <Check size={12} strokeWidth={3} />}
+                    <div className="pill-group" style={{ padding: 2 }}>
+                      <button
+                        type="button"
+                        onClick={() => setHeroStackTab('apps')}
+                        className="pill-btn"
+                        style={{ padding: '3px 9px', fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                      >
+                        <LayoutGrid size={11} /> Apps
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHeroStackTab('filters')}
+                        className="pill-btn active"
+                        style={{ padding: '3px 9px', fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                      >
+                        <SlidersHorizontal size={11} /> Filters
+                      </button>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </div>
 
-          {/* Focus Tags */}
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 8 }}>
-              Report Scope
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
-              {[
-                { id: 'overview', label: 'All metrics' },
-                { id: 'commercial', label: 'Commercial' },
-                { id: 'production', label: 'Production' },
-              ].map((tag) => {
-                const active = focusTag === tag.id;
-                return (
-                  <button
-                    key={tag.id}
-                    type="button"
-                    onClick={() => setFocusTag(tag.id as any)}
-                    style={{
-                      padding: '5px 12px',
-                      borderRadius: 'var(--radius-full)',
-                      border: active ? '1px solid var(--pill-active-bg)' : '1px solid var(--border-default)',
-                      backgroundColor: active ? 'var(--pill-active-bg)' : 'var(--bg-surface)',
-                      color: active ? 'var(--pill-active-text)' : 'var(--text-secondary)',
-                      fontSize: 11.5,
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {tag.label}
-                  </button>
-                );
-              })}
-            </div>
+                  {/* Time Period Pills */}
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 7 }}>
+                      Time period
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+                      {[
+                        { id: 'month', label: '6 Months' },
+                        { id: 'quarter', label: 'Quarter' },
+                        { id: 'all', label: 'All time' },
+                      ].map((p) => {
+                        const active = periodFilter === p.id;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => setPeriodFilter(p.id as any)}
+                            style={{
+                              padding: '5px 12px',
+                              borderRadius: 'var(--radius-full)',
+                              border: active ? '1px solid var(--pill-active-bg)' : '1px solid var(--border-default)',
+                              backgroundColor: active ? 'var(--pill-active-bg)' : 'var(--bg-surface)',
+                              color: active ? 'var(--pill-active-text)' : 'var(--text-secondary)',
+                              fontSize: 11.5,
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              transition: 'all var(--transition-fast)',
+                            }}
+                          >
+                            {p.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Farm Machines Checklist */}
+                  <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>
+                        Farm Printers ({activeSelectedPrinters.length}/{printers.length})
+                      </span>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)' }}>
+                        {selectedPrintHours}h logged
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 7, maxHeight: 138, overflowY: 'auto' }}>
+                      {printers.map((prt) => {
+                        const checked = selectedPrinterIds.includes(prt.id);
+                        return (
+                          <div
+                            key={prt.id}
+                            onClick={() => togglePrinter(prt.id)}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              padding: '7px 10px',
+                              borderRadius: 12,
+                              backgroundColor: 'var(--bg-surface-elevated)',
+                              border: '1px solid var(--border-subtle)',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                              <div
+                                style={{
+                                  width: 32,
+                                  height: 22,
+                                  borderRadius: 6,
+                                  backgroundColor: prt.status === 'PRINTING' ? 'var(--accent-red)' : '#171617',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  color: '#FFFFFF',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                <Printer size={12} />
+                              </div>
+                              <div style={{ minWidth: 0 }}>
+                                <div
+                                  style={{
+                                    fontSize: 11.5,
+                                    fontWeight: 600,
+                                    color: 'var(--text-primary)',
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                  }}
+                                >
+                                  {prt.name}
+                                </div>
+                                <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                                  {prt.nozzleSize}mm &bull; {prt.status}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div
+                              style={{
+                                width: 17,
+                                height: 17,
+                                borderRadius: 5,
+                                backgroundColor: checked ? '#2563EB' : 'transparent',
+                                border: checked ? '1px solid #2563EB' : '1px solid var(--border-strong)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: '#FFFFFF',
+                                flexShrink: 0,
+                              }}
+                            >
+                              {checked && <Check size={11} strokeWidth={3} />}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Focus Tags */}
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 7 }}>
+                      Report Scope
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {[
+                        { id: 'overview', label: 'All metrics' },
+                        { id: 'commercial', label: 'Commercial' },
+                        { id: 'production', label: 'Production' },
+                      ].map((tag) => {
+                        const active = focusTag === tag.id;
+                        return (
+                          <button
+                            key={tag.id}
+                            type="button"
+                            onClick={() => setFocusTag(tag.id as any)}
+                            style={{
+                              padding: '5px 11px',
+                              borderRadius: 'var(--radius-full)',
+                              border: active ? '1px solid var(--pill-active-bg)' : '1px solid var(--border-default)',
+                              backgroundColor: active ? 'var(--pill-active-bg)' : 'var(--bg-surface)',
+                              color: active ? 'var(--pill-active-text)' : 'var(--text-secondary)',
+                              fontSize: 11,
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {tag.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </div>
@@ -733,10 +926,18 @@ export function DashboardAnalytics({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <div>
               <h3 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>
-                {focusTag === 'production' ? 'Production Mix' : 'Order Sources'}
+                {focusTag === 'production'
+                  ? 'Production Mix'
+                  : focusTag === 'commercial'
+                  ? 'Invoice Settlement'
+                  : 'Order Sources'}
               </h3>
               <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                {focusTag === 'production' ? 'Print job execution status' : 'Workflow stage distribution'}
+                {focusTag === 'production'
+                  ? 'Print job execution status'
+                  : focusTag === 'commercial'
+                  ? 'Active invoice payment breakdown'
+                  : 'Workflow stage distribution'}
               </p>
             </div>
             {topSlice && (

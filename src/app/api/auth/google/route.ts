@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 
+export const dynamic = 'force-dynamic';
+
 const OAUTH_STATE_COOKIE = 'layers3d_google_oauth_state';
 
 export async function GET(request: Request) {
@@ -24,11 +26,16 @@ export async function GET(request: Request) {
   authUrl.searchParams.set('prompt', 'select_account');
 
   const response = NextResponse.redirect(authUrl.toString());
+  const forwardedProto = request.headers.get('x-forwarded-proto') || '';
+  const isHttps =
+    forwardedProto.split(',')[0].trim() === 'https' ||
+    request.url.startsWith('https://');
+
   response.cookies.set({
     name: OAUTH_STATE_COOKIE,
     value: state,
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isHttps,
     sameSite: 'lax',
     path: '/',
     maxAge: 600,

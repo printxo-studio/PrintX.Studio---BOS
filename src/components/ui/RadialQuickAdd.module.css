@@ -131,9 +131,9 @@
   height: 52px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.24);
-  background: linear-gradient(135deg, var(--accent-red) 0%, #9E0B28 100%);
+  background: linear-gradient(135deg, var(--accent-red) 0%, var(--accent-red-dark, #9E0B28) 100%);
   color: #ffffff;
-  box-shadow: 0 10px 26px rgba(220, 20, 60, 0.42), 0 4px 10px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 10px 26px var(--accent-red-shadow, rgba(220, 20, 60, 0.42)), 0 4px 10px rgba(0, 0, 0, 0.25);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -147,7 +147,7 @@
 
 .triggerBtn:hover {
   transform: translateY(-2px) scale(1.06);
-  box-shadow: 0 14px 32px rgba(220, 20, 60, 0.52), 0 6px 14px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 14px 32px var(--accent-red-shadow, rgba(220, 20, 60, 0.52)), 0 6px 14px rgba(0, 0, 0, 0.28);
 }
 
 .triggerBtnActive {

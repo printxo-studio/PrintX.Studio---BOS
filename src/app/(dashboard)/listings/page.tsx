@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import {
@@ -121,7 +122,7 @@ export default function ListingsManagementPage() {
   const fetchListings = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/listings');
+      const res = await fetch('/api/listings', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         setListings(data.listings || []);
@@ -136,6 +137,11 @@ export default function ListingsManagementPage() {
   useEffect(() => {
     fetchListings();
   }, []);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void fetchListings();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   // KPIs
   const totalCount = listings.length;
@@ -247,19 +253,14 @@ export default function ListingsManagementPage() {
       category: 'Functional & Engineering',
       sellingPrice: 999,
       compareAtPrice: '',
-      productionCost: 250,
-      stockQuantity: 50,
-      isPublished: true,
-      dimensions: '120 x 85 x 65 mm',
-      materialName: 'PLA+',
-      colorOptions: ['Matte Black', 'Studio Crimson', 'Signal White'],
-      imageUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=800',
-      images: [
-        {
-          url: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=800',
-          altText: 'Primary Angle',
-        },
-      ],
+      productionCost: 0,
+      stockQuantity: 0,
+      isPublished: false,
+      dimensions: '',
+      materialName: '',
+      colorOptions: [],
+      imageUrl: '',
+      images: [],
       description: '',
     });
     setNewColorInput('');
@@ -1022,7 +1023,7 @@ export default function ListingsManagementPage() {
                     details: [
                       { label: 'Storefront', value: listing.isPublished ? 'Published Online' : 'Hidden Draft' },
                       { label: 'Prod Cost', value: formatCurrency(listing.productionCost || 0) },
-                      ...(listing.reviewsCount ? [{ label: 'Reviews', value: `${listing.avgRating || 5}★ (${listing.reviewsCount})` }] : []),
+                      ...(listing.reviewCount ? [{ label: 'Reviews', value: `${listing.avgRating || 5}★ (${listing.reviewCount})` }] : []),
                     ],
                     progress: {
                       percent: stockPct,

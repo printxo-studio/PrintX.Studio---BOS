@@ -18,11 +18,11 @@ export async function GET(request: Request) {
     const customers = await db.customer.findMany({
       where: {
         OR: [
-          { name: { contains: q } },
-          { company: { contains: q } },
-          { customerCode: { contains: q } },
-          { phone: { contains: q } },
-          { email: { contains: q } },
+          { name: { contains: q, mode: 'insensitive' } },
+          { company: { contains: q, mode: 'insensitive' } },
+          { customerCode: { contains: q, mode: 'insensitive' } },
+          { phone: { contains: q, mode: 'insensitive' } },
+          { email: { contains: q, mode: 'insensitive' } },
         ],
       },
       take: 4,
@@ -40,8 +40,8 @@ export async function GET(request: Request) {
     const orders = await db.order.findMany({
       where: {
         OR: [
-          { orderNumber: { contains: q } },
-          { notes: { contains: q } },
+          { orderNumber: { contains: q, mode: 'insensitive' } },
+          { notes: { contains: q, mode: 'insensitive' } },
         ],
       },
       include: { customer: true },
@@ -60,8 +60,8 @@ export async function GET(request: Request) {
     const quotes = await db.quote.findMany({
       where: {
         OR: [
-          { quoteNumber: { contains: q } },
-          { notes: { contains: q } },
+          { quoteNumber: { contains: q, mode: 'insensitive' } },
+          { notes: { contains: q, mode: 'insensitive' } },
         ],
       },
       include: { customer: true },
@@ -80,9 +80,9 @@ export async function GET(request: Request) {
     const products = await db.product.findMany({
       where: {
         OR: [
-          { name: { contains: q } },
-          { sku: { contains: q } },
-          { category: { contains: q } },
+          { name: { contains: q, mode: 'insensitive' } },
+          { sku: { contains: q, mode: 'insensitive' } },
+          { category: { contains: q, mode: 'insensitive' } },
         ],
       },
       take: 4,
@@ -100,9 +100,9 @@ export async function GET(request: Request) {
     const printers = await db.printer.findMany({
       where: {
         OR: [
-          { name: { contains: q } },
-          { printerCode: { contains: q } },
-          { model: { contains: q } },
+          { name: { contains: q, mode: 'insensitive' } },
+          { printerCode: { contains: q, mode: 'insensitive' } },
+          { model: { contains: q, mode: 'insensitive' } },
         ],
       },
       take: 3,
@@ -120,10 +120,10 @@ export async function GET(request: Request) {
     const spools = await db.filamentSpool.findMany({
       where: {
         OR: [
-          { spoolCode: { contains: q } },
-          { material: { contains: q } },
-          { brand: { contains: q } },
-          { color: { contains: q } },
+          { spoolCode: { contains: q, mode: 'insensitive' } },
+          { material: { contains: q, mode: 'insensitive' } },
+          { brand: { contains: q, mode: 'insensitive' } },
+          { color: { contains: q, mode: 'insensitive' } },
         ],
       },
       take: 3,

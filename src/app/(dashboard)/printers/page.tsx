@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -54,15 +55,15 @@ export default function PrinterFarmPage() {
 
   const [maintenanceForm, setMaintenanceForm] = useState({
     maintenanceType: 'NOZZLE_CHANGE',
-    description: 'Replaced 0.4mm nozzle with new hardened steel nozzle',
-    cost: '1200',
-    performedBy: 'PrintXO Operator',
+    description: '',
+    cost: '',
+    performedBy: '',
   });
 
   const loadPrinters = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/printers');
+      const res = await fetch('/api/printers', { cache: 'no-store' });
       if (res.ok) setPrinters(await res.json());
     } catch (err) {
       console.error(err);
@@ -75,6 +76,11 @@ export default function PrinterFarmPage() {
     loadPrinters();
   }, []);
 
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void loadPrinters();
+  }, { intervalMs: 15000, refreshOnFocus: true });
+
   const handleCreatePrinter = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -85,10 +91,24 @@ export default function PrinterFarmPage() {
       });
       if (res.ok) {
         setIsAddPrinterOpen(false);
+        setNewPrinterForm({
+          name: '',
+          manufacturer: '',
+          model: '',
+          serialNumber: '',
+          location: '',
+          nozzleSize: '0.4',
+          nozzleType: 'Hardened Steel',
+          purchaseCost: '',
+        });
         loadPrinters();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data?.error || 'Failed to add printer');
       }
     } catch (err) {
       console.error(err);
+      alert('Network error adding printer');
     }
   };
 
@@ -106,20 +126,29 @@ export default function PrinterFarmPage() {
       });
       if (res.ok) {
         setIsMaintenanceOpen(false);
+        setMaintenanceForm({ maintenanceType: 'NOZZLE_CHANGE', description: '', cost: '', performedBy: '' });
         loadPrinters();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data?.error || 'Failed to log maintenance');
       }
     } catch (err) {
       console.error(err);
+      alert('Network error logging maintenance');
     }
   };
 
   const handleStatusChange = async (printerId: string, status: string) => {
     try {
-      await fetch(`/api/printers/${printerId}`, {
+      const res = await fetch(`/api/printers/${printerId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status }),
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        alert(data?.error || 'Failed to update printer status');
+      }
       loadPrinters();
     } catch (err) {
       console.error(err);
@@ -136,8 +165,6 @@ export default function PrinterFarmPage() {
       status: printer.status || 'AVAILABLE',
       nozzleSize: printer.nozzleSize || 0.4,
       nozzleType: printer.nozzleType || 'Hardened Steel',
-      hourlyCostRate: printer.hourlyCostRate || 65,
-      ipAddress: printer.ipAddress || '',
       notes: printer.notes || '',
     });
     setIsEditPrinterOpen(true);
@@ -155,7 +182,8 @@ export default function PrinterFarmPage() {
         setIsEditPrinterOpen(false);
         loadPrinters();
       } else {
-        alert('Failed to update printer');
+        const data = await res.json().catch(() => ({}));
+        alert(data?.error || 'Failed to update printer');
       }
     } catch (err) {
       console.error(err);
@@ -163,13 +191,21 @@ export default function PrinterFarmPage() {
     }
   };
 
-  const performDeletePrinter = async (id: string) => {
+  const performDeletePrinter = async (id: string, force = false) => {
     try {
-      const res = await fetch(`/api/printers/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/printers/${id}${force ? '?force=true' : ''}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         loadPrinters();
+      } else if (res.status === 409 && data?.canForceDelete && !force) {
+        const proceed = confirm(
+          `${data.error}\n\nDo you want to delete those linked records too and permanently remove this printer?`
+        );
+        if (proceed) {
+          await performDeletePrinter(id, true);
+        }
       } else {
-        alert('Failed to delete printer. It may have associated print jobs or maintenance history.');
+        alert(data?.error || 'Failed to delete printer.');
       }
     } catch (err) {
       console.error(err);
@@ -397,10 +433,20 @@ export default function PrinterFarmPage() {
                       Spool: {currentJob.filamentSpool?.brand} {currentJob.filamentSpool?.material} ({currentJob.filamentSpool?.color})
                     </div>
                   </div>
-                ) : (
+                ) : prt.status === 'AVAILABLE' ? (
                   <div style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--status-success)' }} />
-                    Idle / Bed Cleared & Ready for Next Job
+                    Idle / Bed Cleared &amp; Ready for Next Job
+                  </div>
+                ) : prt.status === 'MAINTENANCE' || prt.status === 'CALIBRATION' ? (
+                  <div style={{ color: 'var(--status-warning)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--status-warning)' }} />
+                    {prt.status === 'CALIBRATION' ? 'Calibration in progress' : 'Under maintenance / service'}
+                  </div>
+                ) : (
+                  <div style={{ color: 'var(--status-danger)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--status-danger)' }} />
+                    {prt.status === 'ERROR' ? 'Error — attention required' : 'Machine offline'}
                   </div>
                 )}
               </div>
@@ -697,7 +743,7 @@ export default function PrinterFarmPage() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
             <div className="form-group">
               <label className="form-label">Nozzle Size (mm)</label>
               <input
@@ -717,27 +763,6 @@ export default function PrinterFarmPage() {
                 onChange={(e) => setEditPrinterForm({ ...editPrinterForm, nozzleType: e.target.value })}
               />
             </div>
-            <div className="form-group">
-              <label className="form-label">Hourly Rate (₹/h)</label>
-              <input
-                type="number"
-                step="1"
-                className="form-control"
-                value={editPrinterForm.hourlyCostRate || ''}
-                onChange={(e) => setEditPrinterForm({ ...editPrinterForm, hourlyCostRate: parseFloat(e.target.value) || 65 })}
-              />
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">IP Address / Webhook</label>
-            <input
-              type="text"
-              className="form-control"
-              value={editPrinterForm.ipAddress || ''}
-              onChange={(e) => setEditPrinterForm({ ...editPrinterForm, ipAddress: e.target.value })}
-              placeholder="e.g. 192.168.1.55"
-            />
           </div>
 
           <div className="form-group">

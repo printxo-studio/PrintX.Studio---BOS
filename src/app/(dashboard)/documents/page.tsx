@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -100,8 +101,8 @@ export default function DocumentsPage() {
     title: '',
     category: 'CAD',
     fileType: 'STEP',
-    fileSize: '4200000',
-    uploadedBy: 'PrintXO Engineer',
+    fileSize: '',
+    uploadedBy: '',
   });
 
   const [editDocForm, setEditDocForm] = useState({
@@ -115,8 +116,8 @@ export default function DocumentsPage() {
     setLoading(true);
     try {
       const [sopRes, docRes] = await Promise.all([
-        fetch(`/api/sops?category=${categoryFilter}`),
-        fetch('/api/documents'),
+        fetch(`/api/sops?category=${categoryFilter}`, { cache: 'no-store' }),
+        fetch('/api/documents', { cache: 'no-store' }),
       ]);
 
       if (sopRes.ok) setSops(await sopRes.json());
@@ -131,6 +132,11 @@ export default function DocumentsPage() {
   useEffect(() => {
     loadData();
   }, [categoryFilter]);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void loadData();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleCreateSop = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -388,13 +394,13 @@ export default function DocumentsPage() {
         />
         <KPICard
           label="CAD / Technical Files"
-          value={documents.length + 4}
+          value={documents.length}
           subtext="STEP, STL, & drawing drawings"
           icon={FileCode2}
         />
         <KPICard
           label="Standardization Index"
-          value="100%"
+          value={sops.length > 0 ? `${Math.round((sops.filter((s: any) => s.status === 'ACTIVE' || s.status === 'APPROVED').length / sops.length) * 100)}%` : "0%"}
           subtext="Process coverage across farm"
           icon={ShieldCheck}
         />
@@ -752,52 +758,22 @@ export default function DocumentsPage() {
                     </div>
                   </div>
                 ))
-              : [
-                  { code: 'CAD-ARM-V1.2', name: 'Quadcopter Arm (PRX-AERO-ARM-V1)', type: 'STEP Solid', size: '4.2 MB', rev: 'v1.2', date: '12 Sep 2026' },
-                  { code: 'STL-ARM-0.16', name: 'Slicer Mesh - 0.16mm Layer Optimized', type: '3MF Mesh', size: '12.8 MB', rev: 'v1.2', date: '12 Sep 2026' },
-                  { code: 'CAD-BRK-V2.0', name: 'Robotics Dual Bracket (PRX-ROBO-BRK-V2)', type: 'STEP Solid', size: '2.8 MB', rev: 'v2.0', date: '10 Sep 2026' },
-                  { code: 'DRW-TOL-001', name: 'Mounting Flange GD&T Blueprint', type: 'PDF Drawing', size: '1.1 MB', rev: 'v1.0', date: '08 Sep 2026' },
-                ].map((doc) => (
+              : (
                   <div
-                    key={doc.code}
                     style={{
+                      gridColumn: '1 / -1',
+                      textAlign: 'center',
+                      padding: '40px 20px',
+                      color: 'var(--text-muted)',
+                      fontSize: 13,
                       backgroundColor: 'var(--bg-canvas)',
-                      border: '1px solid var(--border-subtle)',
+                      border: '1px dashed var(--border-default)',
                       borderRadius: 'var(--radius-sm)',
-                      padding: 14,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 8,
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: 12, color: 'var(--accent-red)' }}>
-                        {doc.code}
-                      </span>
-                      <span
-                        style={{
-                          fontSize: 10,
-                          fontWeight: 700,
-                          padding: '2px 6px',
-                          borderRadius: 4,
-                          backgroundColor: 'var(--bg-surface-elevated)',
-                          color: 'var(--text-secondary)',
-                        }}
-                      >
-                        {doc.type}
-                      </span>
-                    </div>
-
-                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
-                      {doc.name}
-                    </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-tertiary)', marginTop: 4 }}>
-                      <span>Revision {doc.rev} • {doc.size}</span>
-                      <span>{doc.date}</span>
-                    </div>
+                    No CAD files or engineering documents uploaded yet. Click <strong>Register Document</strong> to add your first real file.
                   </div>
-                ))}
+                )}
           </div>
         </div>
       )}

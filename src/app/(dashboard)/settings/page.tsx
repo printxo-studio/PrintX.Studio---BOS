@@ -20,21 +20,64 @@ import {
   Sun,
   Moon,
   Trash2,
+  Palette,
+  Sparkles,
 } from 'lucide-react';
 import GstClawSwitch from '@/components/ui/GstClawSwitch';
 import { SignatureEditor } from '@/components/ui/SignatureEditor';
 import { formatCurrency } from '@/lib/calculations';
+import { useTheme } from '@/components/layout/ThemeProvider';
+import {
+  ACCENT_PRESETS,
+  BG_DARK_PRESETS,
+  BG_LIGHT_PRESETS,
+  DEFAULT_APPEARANCE,
+  normalizeHex,
+} from '@/lib/theme-colors';
 
 export default function SettingsPage() {
+  const { theme, setTheme, appearance, setAppearance, resetAppearance } = useTheme();
   const [settings, setSettings] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
-  const [activeTab, setActiveTab] = useState<'gst' | 'company' | 'pricing' | 'currency'>('gst');
+  const [activeTab, setActiveTab] = useState<'gst' | 'company' | 'appearance' | 'pricing' | 'currency'>('gst');
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [autoRemoveBg, setAutoRemoveBg] = useState(true);
   const [logoPreviewBg, setLogoPreviewBg] = useState<'dark' | 'light'>('light');
+  const [clearConfirm, setClearConfirm] = useState('');
+  const [clearingData, setClearingData] = useState(false);
+  const [clearMessage, setClearMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleClearAllData = async () => {
+    setClearMessage(null);
+    if (clearConfirm.trim() !== 'CLEAR ALL DATA') {
+      setClearMessage({ type: 'err', text: 'Please type "CLEAR ALL DATA" exactly to confirm.' });
+      return;
+    }
+    setClearingData(true);
+    try {
+      const res = await fetch('/api/admin/clear-data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm: clearConfirm.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setClearConfirm('');
+        setClearMessage({ type: 'ok', text: data.message || 'All dummy/operational data cleared.' });
+        const { emitDataUpdated } = await import('@/lib/live');
+        emitDataUpdated('all');
+      } else {
+        setClearMessage({ type: 'err', text: data?.error || 'Failed to clear operational data.' });
+      }
+    } catch {
+      setClearMessage({ type: 'err', text: 'Network error while clearing data.' });
+    } finally {
+      setClearingData(false);
+    }
+  };
 
   // Background removal algorithm on client canvas
   const processImageTransparency = (file: File): Promise<Blob> => {
@@ -113,7 +156,7 @@ export default function SettingsPage() {
       const data = await res.json();
       if (data.success && data.url) {
         handleChange('logoUrl', data.url);
-        localStorage.setItem('printxo_custom_logo', data.url);
+        localStorage.setItem('layers3d_custom_logo', data.url);
         window.dispatchEvent(new CustomEvent('printxo:logo-updated', { detail: data.url }));
       } else {
         alert(data.error || 'Failed to upload logo');
@@ -129,7 +172,7 @@ export default function SettingsPage() {
 
   const handleResetLogo = () => {
     handleChange('logoUrl', '/logo.png');
-    localStorage.setItem('printxo_custom_logo', '/logo.png');
+    localStorage.setItem('layers3d_custom_logo', '/logo.png');
     window.dispatchEvent(new CustomEvent('printxo:logo-updated', { detail: '/logo.png' }));
   };
 
@@ -175,10 +218,13 @@ export default function SettingsPage() {
         setSettings(data.settings);
         setSaveSuccess(true);
         if (data.settings.logoUrl) {
-          localStorage.setItem('printxo_custom_logo', data.settings.logoUrl);
+          localStorage.setItem('layers3d_custom_logo', data.settings.logoUrl);
           window.dispatchEvent(new CustomEvent('printxo:logo-updated', { detail: data.settings.logoUrl }));
         }
+        import('@/lib/live').then(({ emitSettingsUpdated }) => emitSettingsUpdated(data.settings));
         setTimeout(() => setSaveSuccess(false), 3500);
+      } else {
+        alert(data?.error || 'Failed to save settings');
       }
     } catch (err) {
       console.error('Failed to save settings:', err);
@@ -192,6 +238,23 @@ export default function SettingsPage() {
     return (
       <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>
         Loading system configuration...
+      </div>
+    );
+  }
+
+  if (!settings) {
+    return (
+      <div style={{ padding: 40, textAlign: 'center' }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--status-danger)', marginBottom: 8 }}>
+          Unable to load studio settings
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={() => window.location.reload()}
+        >
+          Retry
+        </button>
       </div>
     );
   }
@@ -265,6 +328,7 @@ export default function SettingsPage() {
         {[
           { id: 'gst', label: 'GST Compliance & Taxes', icon: Shield },
           { id: 'company', label: 'Company Profile & Branding', icon: Building2 },
+          { id: 'appearance', label: 'Appearance & Colours', icon: Palette },
           { id: 'pricing', label: '3D Printing Costing Constants', icon: Calculator },
           { id: 'currency', label: 'Currency & Localization', icon: Globe },
         ].map((tab) => {
@@ -337,7 +401,7 @@ export default function SettingsPage() {
                   ariaLabel="Toggle Master GST Mode"
                 />
                 <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)' }}>
-                  {settings.gstEnabled ? 'GST Enabled (18%)' : 'Non-GST Mode'}
+                  {settings.gstEnabled ? `GST Enabled (${settings.defaultGstRate ?? 18}%)` : 'Non-GST Mode'}
                 </span>
               </div>
             </div>
@@ -768,6 +832,370 @@ export default function SettingsPage() {
       )}
 
       {/* ========================================================================= */}
+      {/* TAB 2B: APPEARANCE & COLOURS                                              */}
+      {/* ========================================================================= */}
+      {activeTab === 'appearance' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+          {/* Accent Colour Picker & Presets */}
+          <div className="card" style={{ padding: 24 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
+              <div>
+                <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Palette size={17} color="var(--accent-red)" />
+                  Accent Colour
+                </h3>
+                <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: 0 }}>
+                  Customize the primary highlight colour used across buttons, active navigation, badges, focus rings, and AI controls.
+                </p>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetAppearance();
+                    setSettings((prev: any) => ({
+                      ...prev,
+                      accentColor: DEFAULT_APPEARANCE.accentColor,
+                      bgColorLight: DEFAULT_APPEARANCE.bgColorLight,
+                      bgColorDark: DEFAULT_APPEARANCE.bgColorDark,
+                    }));
+                  }}
+                  className="btn btn-secondary btn-sm"
+                >
+                  <RotateCcw size={13} /> Reset Defaults
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="btn btn-primary btn-sm"
+                >
+                  <Save size={13} /> {saving ? 'Saving...' : 'Save Colours'}
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
+              {ACCENT_PRESETS.map((preset) => {
+                const currentAccent = normalizeHex(settings.accentColor, appearance.accentColor);
+                const selected = currentAccent === preset.hex;
+                return (
+                  <button
+                    key={preset.hex}
+                    type="button"
+                    onClick={() => {
+                      handleChange('accentColor', preset.hex);
+                      setAppearance({ accentColor: preset.hex });
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '8px 13px',
+                      borderRadius: 'var(--radius-full)',
+                      border: selected ? `2px solid ${preset.hex}` : '1px solid var(--border-default)',
+                      backgroundColor: selected ? 'var(--bg-surface-elevated)' : 'var(--bg-surface)',
+                      color: 'var(--text-primary)',
+                      fontSize: 12,
+                      fontWeight: selected ? 700 : 500,
+                      cursor: 'pointer',
+                      transition: 'transform 140ms ease, border-color 140ms ease',
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 16,
+                        height: 16,
+                        borderRadius: '50%',
+                        backgroundColor: preset.hex,
+                        boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.25)',
+                        flexShrink: 0,
+                      }}
+                    />
+                    {preset.name}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                Custom Accent Hex:
+              </label>
+              <input
+                type="color"
+                value={normalizeHex(settings.accentColor, appearance.accentColor)}
+                onChange={(e) => {
+                  const hex = e.target.value.toUpperCase();
+                  handleChange('accentColor', hex);
+                  setAppearance({ accentColor: hex });
+                }}
+                aria-label="Pick custom accent colour"
+                style={{
+                  width: 42,
+                  height: 36,
+                  padding: 2,
+                  borderRadius: 10,
+                  border: '1px solid var(--border-default)',
+                  backgroundColor: 'var(--bg-surface-elevated)',
+                  cursor: 'pointer',
+                }}
+              />
+              <input
+                type="text"
+                className="form-input"
+                value={settings.accentColor || appearance.accentColor}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  handleChange('accentColor', raw);
+                  if (/^#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/.test(raw.trim())) {
+                    setAppearance({ accentColor: normalizeHex(raw, appearance.accentColor) });
+                  }
+                }}
+                placeholder="#DC143C"
+                style={{ width: 130, fontFamily: 'monospace', textTransform: 'uppercase' }}
+              />
+              <span className="badge badge-accent">Live Preview Active</span>
+            </div>
+          </div>
+
+          {/* Background Colour Pickers (Light & Dark Canvas) */}
+          <div className="responsive-grid-2" style={{ gap: 20 }}>
+            {/* Dark Mode Background */}
+            <div className="card" style={{ padding: 22 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Moon size={16} color="var(--accent-red)" />
+                  <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>Dark Mode Background</h3>
+                </div>
+                {theme === 'dark' ? (
+                  <span className="badge badge-success">Active Mode</span>
+                ) : (
+                  <button type="button" onClick={() => setTheme('dark')} className="btn btn-secondary btn-sm" style={{ fontSize: 11, padding: '4px 10px' }}>
+                    Preview Dark
+                  </button>
+                )}
+              </div>
+              <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 0 14px 0' }}>
+                Sets the canvas and surface background palette when Dark Theme is active.
+              </p>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+                {BG_DARK_PRESETS.map((preset) => {
+                  const currentBg = normalizeHex(settings.bgColorDark, appearance.bgColorDark);
+                  const selected = currentBg === preset.hex;
+                  return (
+                    <button
+                      key={preset.hex}
+                      type="button"
+                      onClick={() => {
+                        handleChange('bgColorDark', preset.hex);
+                        setAppearance({ bgColorDark: preset.hex });
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 7,
+                        padding: '6px 11px',
+                        borderRadius: 'var(--radius-full)',
+                        border: selected ? '2px solid var(--accent-red)' : '1px solid var(--border-default)',
+                        backgroundColor: selected ? 'var(--bg-surface-elevated)' : 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        fontSize: 11.5,
+                        fontWeight: selected ? 700 : 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 15,
+                          height: 15,
+                          borderRadius: '50%',
+                          backgroundColor: preset.hex,
+                          border: '1px solid rgba(255,255,255,0.28)',
+                          flexShrink: 0,
+                        }}
+                      />
+                      {preset.name}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <input
+                  type="color"
+                  value={normalizeHex(settings.bgColorDark, appearance.bgColorDark)}
+                  onChange={(e) => {
+                    const hex = e.target.value.toUpperCase();
+                    handleChange('bgColorDark', hex);
+                    setAppearance({ bgColorDark: hex });
+                  }}
+                  aria-label="Pick dark background colour"
+                  style={{
+                    width: 40,
+                    height: 34,
+                    padding: 2,
+                    borderRadius: 9,
+                    border: '1px solid var(--border-default)',
+                    backgroundColor: 'var(--bg-surface-elevated)',
+                    cursor: 'pointer',
+                  }}
+                />
+                <input
+                  type="text"
+                  className="form-input"
+                  value={settings.bgColorDark || appearance.bgColorDark}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    handleChange('bgColorDark', raw);
+                    if (/^#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/.test(raw.trim())) {
+                      setAppearance({ bgColorDark: normalizeHex(raw, appearance.bgColorDark) });
+                    }
+                  }}
+                  placeholder="#0D0D0F"
+                  style={{ width: 120, fontFamily: 'monospace', textTransform: 'uppercase' }}
+                />
+              </div>
+            </div>
+
+            {/* Light Mode Background */}
+            <div className="card" style={{ padding: 22 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Sun size={16} color="var(--accent-red)" />
+                  <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>Light Mode Background</h3>
+                </div>
+                {theme === 'light' ? (
+                  <span className="badge badge-success">Active Mode</span>
+                ) : (
+                  <button type="button" onClick={() => setTheme('light')} className="btn btn-secondary btn-sm" style={{ fontSize: 11, padding: '4px 10px' }}>
+                    Preview Light
+                  </button>
+                )}
+              </div>
+              <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 0 14px 0' }}>
+                Sets the canvas backdrop tint when Light Theme is active.
+              </p>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+                {BG_LIGHT_PRESETS.map((preset) => {
+                  const currentBg = normalizeHex(settings.bgColorLight, appearance.bgColorLight);
+                  const selected = currentBg === preset.hex;
+                  return (
+                    <button
+                      key={preset.hex}
+                      type="button"
+                      onClick={() => {
+                        handleChange('bgColorLight', preset.hex);
+                        setAppearance({ bgColorLight: preset.hex });
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 7,
+                        padding: '6px 11px',
+                        borderRadius: 'var(--radius-full)',
+                        border: selected ? '2px solid var(--accent-red)' : '1px solid var(--border-default)',
+                        backgroundColor: selected ? 'var(--bg-surface-elevated)' : 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        fontSize: 11.5,
+                        fontWeight: selected ? 700 : 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 15,
+                          height: 15,
+                          borderRadius: '50%',
+                          backgroundColor: preset.hex,
+                          border: '1px solid rgba(23,22,23,0.22)',
+                          flexShrink: 0,
+                        }}
+                      />
+                      {preset.name}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <input
+                  type="color"
+                  value={normalizeHex(settings.bgColorLight, appearance.bgColorLight)}
+                  onChange={(e) => {
+                    const hex = e.target.value.toUpperCase();
+                    handleChange('bgColorLight', hex);
+                    setAppearance({ bgColorLight: hex });
+                  }}
+                  aria-label="Pick light background colour"
+                  style={{
+                    width: 40,
+                    height: 34,
+                    padding: 2,
+                    borderRadius: 9,
+                    border: '1px solid var(--border-default)',
+                    backgroundColor: 'var(--bg-surface-elevated)',
+                    cursor: 'pointer',
+                  }}
+                />
+                <input
+                  type="text"
+                  className="form-input"
+                  value={settings.bgColorLight || appearance.bgColorLight}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    handleChange('bgColorLight', raw);
+                    if (/^#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/.test(raw.trim())) {
+                      setAppearance({ bgColorLight: normalizeHex(raw, appearance.bgColorLight) });
+                    }
+                  }}
+                  placeholder="#EFEFF2"
+                  style={{ width: 120, fontFamily: 'monospace', textTransform: 'uppercase' }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Sample Strip */}
+          <div className="card" style={{ padding: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 12,
+                  background: 'linear-gradient(135deg, var(--accent-red), var(--accent-red-dark))',
+                  color: '#FFFFFF',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: 'var(--shadow-glow)',
+                }}
+              >
+                <Sparkles size={18} />
+              </div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+                  Theme Preview
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  Accent {appearance.accentColor} &bull; {theme === 'dark' ? `Dark BG ${appearance.bgColorDark}` : `Light BG ${appearance.bgColorLight}`}
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span className="badge badge-accent">Active Highlight</span>
+              <button type="button" className="btn btn-primary btn-sm" onClick={handleSave} disabled={saving}>
+                <Save size={13} /> {saving ? 'Saving...' : 'Save Configuration'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
       {/* TAB 3: 3D PRINTING COSTING CONSTANTS */}
       {/* ========================================================================= */}
       {activeTab === 'pricing' && (
@@ -917,6 +1345,62 @@ export default function SettingsPage() {
                   onChange={(e) => handleChange('currencySymbol', e.target.value)}
                 />
               </div>
+            </div>
+          </div>
+
+          {/* Data Management: Clear Dummy / Operational Data */}
+          <div
+            className="card"
+            style={{
+              padding: 24,
+              border: '1px solid rgba(220, 20, 60, 0.35)',
+              backgroundColor: 'var(--bg-surface)',
+            }}
+          >
+            <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 6px 0', color: 'var(--accent-red)' }}>
+              Clear All Dummy / Operational Data
+            </h3>
+            <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '0 0 14px 0', lineHeight: 1.5 }}>
+              Removes all seeded/sample operational records (orders, quotes, invoices, payments, expenses, printers, print jobs, calibrations, profiles, spools, inventory, QC inspections, defects, complaints, CAPAs, R&amp;D, shipments, tasks, SOPs, documents, customers, leads, and notifications) so you can start completely fresh with real data.
+              <br />
+              <strong>Preserved:</strong> Your login accounts, Team &amp; Access permissions, and Studio Settings.
+            </p>
+
+            {clearMessage && (
+              <div
+                style={{
+                  marginBottom: 12,
+                  padding: '10px 12px',
+                  borderRadius: 'var(--radius-sm)',
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  backgroundColor: clearMessage.type === 'ok' ? 'var(--status-success-bg)' : 'var(--status-danger-bg)',
+                  color: clearMessage.type === 'ok' ? 'var(--status-success)' : 'var(--status-danger)',
+                  border: `1px solid ${clearMessage.type === 'ok' ? 'rgba(16,185,129,0.3)' : 'var(--status-danger-border)'}`,
+                }}
+              >
+                {clearMessage.text}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                className="form-input"
+                placeholder='Type "CLEAR ALL DATA" to confirm'
+                value={clearConfirm}
+                onChange={(e) => setClearConfirm(e.target.value)}
+                style={{ maxWidth: 280, fontFamily: 'monospace' }}
+              />
+              <button
+                type="button"
+                onClick={handleClearAllData}
+                disabled={clearingData || clearConfirm.trim() !== 'CLEAR ALL DATA'}
+                className="btn btn-danger btn-sm"
+                style={{ padding: '9px 16px' }}
+              >
+                {clearingData ? 'Clearing...' : 'Clear All Operational Data'}
+              </button>
             </div>
           </div>
         </div>

@@ -3,6 +3,8 @@ import { cookies } from 'next/headers';
 import { authenticateGoogleColleague } from '@/lib/auth';
 import { createSessionToken, COOKIE_NAME } from '@/lib/session';
 
+export const dynamic = 'force-dynamic';
+
 const OAUTH_STATE_COOKIE = 'layers3d_google_oauth_state';
 
 export async function GET(request: Request) {
@@ -99,11 +101,16 @@ export async function GET(request: Request) {
 
     const response = NextResponse.redirect(`${origin}/`);
     response.cookies.delete(OAUTH_STATE_COOKIE);
+    const forwardedProto = request.headers.get('x-forwarded-proto') || '';
+    const isHttps =
+      forwardedProto.split(',')[0].trim() === 'https' ||
+      request.url.startsWith('https://');
+
     response.cookies.set({
       name: COOKIE_NAME,
       value: token,
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isHttps,
       sameSite: 'lax',
       path: '/',
       maxAge: 14 * 24 * 60 * 60,

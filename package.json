@@ -10,7 +10,8 @@
     "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
-    "prisma:seed": "node prisma/seed.js"
+    "prisma:seed": "node prisma/seed.js",
+    "db:clear-demo": "node scripts/clear-dummy-data.js"
   },
   "dependencies": {
     "@hugeicons/core-free-icons": "^4.5.2",

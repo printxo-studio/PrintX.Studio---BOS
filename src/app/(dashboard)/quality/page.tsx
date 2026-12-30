@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -77,38 +78,38 @@ export default function QualityTqmPage() {
     orderId: '',
     productId: '',
     inspectionStage: 'FINAL',
-    specification: 'Dimensional Accuracy (Outer Diameter & Flange)',
-    requiredValue: '25.00mm',
-    actualValue: '25.04mm',
-    tolerance: '±0.10mm',
+    specification: '',
+    requiredValue: '',
+    actualValue: '',
+    tolerance: '',
     result: 'PASSED',
     severity: 'MINOR',
     defectType: '',
     rootCause: '',
     reworkRequired: false,
     reprintRequired: false,
-    inspector: 'PrintXO Quality Lead',
-    notes: 'Flange thickness and mounting holes within specification. Interlayer bond solid.',
+    inspector: '',
+    notes: '',
   });
 
   const [newComplaintForm, setNewComplaintForm] = useState({
     customerId: '',
     orderId: '',
-    issueTitle: 'Dimension out of spec on mounting bracket',
+    issueTitle: '',
     severity: 'HIGH',
-    description: 'Client reports hole spacing is 48.5mm instead of specified 48.0mm, preventing chassis mounting.',
+    description: '',
     status: 'OPEN',
-    owner: 'PrintXO Quality Lead',
+    owner: '',
   });
 
   const [newCapaForm, setNewCapaForm] = useState({
-    problemStatement: 'Hole shrinkage on cylindrical bosses due to thermal contraction on ABS prints.',
-    containmentAction: 'Quarantine current lot PRX-ROBO-BRK-V2 and re-measure with calibrated bore micrometer.',
+    problemStatement: '',
+    containmentAction: '',
     rootCauseMethod: '5_WHY',
-    rootCauseAnalysis: 'Why 1: Hole was undersized by 0.5mm -> Why 2: Slicer hole horizontal expansion was left at 0 -> Why 3: Slicer profile did not account for ABS 1.8% thermal contraction -> Why 4: First time printing in ABS without shrinkage compensation -> Why 5: No standard shrinkage offset check in SOP-ABS-01.',
-    correctiveAction: 'Apply +0.25mm Hole Horizontal Expansion in OrcaSlicer ABS profile.',
-    preventiveAction: 'Update SOP-ABS-01 to require shrinkage test calibration coupon for all tight-tolerance press-fits.',
-    owner: 'PrintXO Quality Lead',
+    rootCauseAnalysis: '',
+    correctiveAction: '',
+    preventiveAction: '',
+    owner: '',
     dueDate: '',
   });
 
@@ -116,13 +117,13 @@ export default function QualityTqmPage() {
     setLoading(true);
     try {
       const [qcRes, defRes, cmpRes, capaRes, ordRes, prodRes, custRes] = await Promise.all([
-        fetch('/api/quality/inspections'),
-        fetch('/api/quality/defects'),
-        fetch('/api/quality/complaints'),
-        fetch('/api/quality/capa'),
-        fetch('/api/orders'),
-        fetch('/api/products'),
-        fetch('/api/crm/customers'),
+        fetch('/api/quality/inspections', { cache: 'no-store' }),
+        fetch('/api/quality/defects', { cache: 'no-store' }),
+        fetch('/api/quality/complaints', { cache: 'no-store' }),
+        fetch('/api/quality/capa', { cache: 'no-store' }),
+        fetch('/api/orders', { cache: 'no-store' }),
+        fetch('/api/products', { cache: 'no-store' }),
+        fetch('/api/crm/customers', { cache: 'no-store' }),
       ]);
 
       if (qcRes.ok) setInspections(await qcRes.json());
@@ -148,6 +149,11 @@ export default function QualityTqmPage() {
   useEffect(() => {
     loadAllData();
   }, []);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void loadAllData();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleCreateQc = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -372,7 +378,7 @@ export default function QualityTqmPage() {
 
   // KPIs
   const totalPassed = inspections.filter((i) => i.result === 'PASSED').length;
-  const fpyRate = inspections.length > 0 ? calculateFirstPassYield(totalPassed, inspections.length) : 100;
+  const fpyRate = inspections.length > 0 ? calculateFirstPassYield(totalPassed, inspections.length) : null;
   const openComplaints = complaints.filter((c) => c.status !== 'CLOSED' && c.status !== 'RESOLVED').length;
   const activeCapas = capas.filter((c) => c.status !== 'CLOSED').length;
 
@@ -455,16 +461,32 @@ export default function QualityTqmPage() {
                 {totalPassed} of {inspections.length} build plates passed initial QC inspection
               </p>
             </div>
-            <span style={{ fontSize: 28, fontWeight: 800, color: fpyRate >= 90 ? 'var(--status-success)' : 'var(--status-warning)' }}>
-              {fpyRate}%
+            <span
+              style={{
+                fontSize: 28,
+                fontWeight: 800,
+                color:
+                  fpyRate === null
+                    ? 'var(--text-muted)'
+                    : fpyRate >= 90
+                    ? 'var(--status-success)'
+                    : 'var(--status-warning)',
+              }}
+            >
+              {fpyRate === null ? 'N/A' : `${fpyRate}%`}
             </span>
           </div>
           <div style={{ height: 10, borderRadius: 999, backgroundColor: 'var(--chart-track)', overflow: 'hidden' }}>
             <div
               style={{
-                width: `${fpyRate}%`,
+                width: `${fpyRate === null ? 0 : fpyRate}%`,
                 height: '100%',
-                backgroundColor: fpyRate >= 90 ? 'var(--status-success)' : 'var(--status-warning)',
+                backgroundColor:
+                  fpyRate === null
+                    ? 'var(--border-default)'
+                    : fpyRate >= 90
+                    ? 'var(--status-success)'
+                    : 'var(--status-warning)',
                 borderRadius: 999,
               }}
             />
@@ -779,7 +801,7 @@ export default function QualityTqmPage() {
             }}
           >
             <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
-              Section 21: Pareto Analysis of Failure Modes (80/20 Rule)
+              Pareto Analysis of Failure Modes (80/20 Rule)
             </h3>
             <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 20 }}>
               Identifies the highest frequency causes of scrap and dimensional rework across printer farm operations.
@@ -787,19 +809,43 @@ export default function QualityTqmPage() {
 
             {defectStats.paretoData.length === 0 ? (
               <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-tertiary)' }}>
-                No defects currently recorded. System is operating at 100% first-pass quality!
+                No defects recorded yet. Logged failures and QC defects will appear here ranked by frequency and scrap cost.
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 {defectStats.paretoData.map((item, idx) => (
-                  <div key={item.type} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                      <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                  <div key={item.type} style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        flexWrap: 'wrap',
+                        gap: '4px 12px',
+                        fontSize: 13,
+                      }}
+                    >
+                      <span style={{ fontWeight: 700, color: 'var(--text-primary)', minWidth: 0, flex: '1 1 180px' }}>
                         #{idx + 1} {item.name}
                       </span>
-                      <span style={{ color: 'var(--text-secondary)' }}>
-                        <strong>{item.count} occurrences</strong> ({item.percentage}% of all defects) •{' '}
-                        <strong style={{ color: 'var(--accent-red)' }}>{formatCurrency(item.totalCost)} scrap cost</strong>
+                      <span
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          gap: '4px 8px',
+                          fontSize: 12,
+                          color: 'var(--text-secondary)',
+                        }}
+                      >
+                        <strong>
+                          {item.count} {item.count === 1 ? 'occurrence' : 'occurrences'}
+                        </strong>
+                        <span>({item.percentage}%)</span>
+                        <span style={{ color: 'var(--border-strong)' }}>&bull;</span>
+                        <strong style={{ color: 'var(--accent-red)' }}>
+                          {formatCurrency(item.totalCost)} scrap
+                        </strong>
                       </span>
                     </div>
 
@@ -814,7 +860,7 @@ export default function QualityTqmPage() {
                     >
                       <div
                         style={{
-                          width: `${item.percentage}%`,
+                          width: `${Math.min(100, Math.max(0, item.percentage))}%`,
                           height: '100%',
                           backgroundColor: idx === 0 ? 'var(--accent-red)' : 'var(--accent-yellow, #f59e0b)',
                           borderRadius: 4,

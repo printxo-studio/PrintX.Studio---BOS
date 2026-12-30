@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -70,11 +71,11 @@ export default function InventoryPage() {
   const [newItemForm, setNewItemForm] = useState({
     itemName: '',
     category: 'CONSUMABLES',
-    quantity: '10',
+    quantity: '0',
     unit: 'PCS',
-    unitCost: '150',
+    unitCost: '',
     reorderLevel: '5',
-    storageLocation: 'Shelf A - Box 2',
+    storageLocation: '',
     supplierId: '',
     notes: '',
   });
@@ -120,8 +121,8 @@ export default function InventoryPage() {
     setLoading(true);
     try {
       const [invRes, supRes] = await Promise.all([
-        fetch(`/api/inventory?category=${categoryFilter}&status=${statusFilter}`),
-        fetch('/api/suppliers'),
+        fetch(`/api/inventory?category=${categoryFilter}&status=${statusFilter}`, { cache: 'no-store' }),
+        fetch('/api/suppliers', { cache: 'no-store' }),
       ]);
 
       if (invRes.ok) {
@@ -147,6 +148,11 @@ export default function InventoryPage() {
   useEffect(() => {
     loadData();
   }, [categoryFilter, statusFilter]);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void loadData();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleCreateItem = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { safeFloat, handlePrismaError } from '@/lib/api-helpers';
+import { createNotificationSafe, invalidateNotificationSyncCache } from '@/lib/notifications';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(
   request: Request,
@@ -19,7 +23,7 @@ export async function GET(
     if (!spool) return NextResponse.json({ error: 'Spool not found' }, { status: 404 });
     return NextResponse.json(spool);
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to fetch spool' }, { status: 500 });
+    return handlePrismaError(error, 'Failed to fetch spool');
   }
 }
 
@@ -35,49 +39,84 @@ export async function PATCH(
 
     const newWeight =
       body.currentWeightG !== undefined
-        ? Math.max(0, parseFloat(body.currentWeightG))
+        ? Math.max(0, safeFloat(body.currentWeightG, current.currentWeightG))
         : current.currentWeightG;
 
-    const newStatus =
-      newWeight <= 0
-        ? 'EMPTY'
-        : newWeight <= current.reorderLevelG
-        ? 'LOW'
-        : body.status || current.status;
+    const newReorder =
+      body.reorderLevelG !== undefined
+        ? Math.max(0, safeFloat(body.reorderLevelG, current.reorderLevelG))
+        : current.reorderLevelG;
 
-    const costPerSpool = body.costPerSpool !== undefined ? parseFloat(body.costPerSpool) : undefined;
-    const initialWeightG = body.initialWeightG !== undefined ? parseFloat(body.initialWeightG) : undefined;
-    const costPerGram =
-      costPerSpool !== undefined && initialWeightG && initialWeightG > 0
-        ? costPerSpool / initialWeightG
-        : body.costPerGram !== undefined
-        ? parseFloat(body.costPerGram)
+    let newStatus = body.status || current.status;
+    if (newWeight <= 0) {
+      newStatus = 'EMPTY';
+    } else if (newWeight <= newReorder) {
+      newStatus = 'LOW';
+    } else if (!body.status && (current.status === 'LOW' || current.status === 'EMPTY')) {
+      // Automatically restore status when refilled above reorder level
+      newStatus = 'IN_STOCK';
+    }
+
+    const spoolCostInput = body.spoolCost !== undefined ? body.spoolCost : body.costPerSpool;
+    const spoolCost =
+      spoolCostInput !== undefined
+        ? Math.max(0, safeFloat(spoolCostInput, current.spoolCost))
         : undefined;
+    const initialWeightG =
+      body.initialWeightG !== undefined
+        ? Math.max(0, safeFloat(body.initialWeightG, current.initialWeightG))
+        : undefined;
+
+    const effectiveCost = spoolCost !== undefined ? spoolCost : current.spoolCost;
+    const effectiveInit = initialWeightG !== undefined ? initialWeightG : current.initialWeightG;
+    const costPerGram =
+      body.costPerGram !== undefined
+        ? Math.max(0, safeFloat(body.costPerGram, current.costPerGram))
+        : (spoolCost !== undefined || initialWeightG !== undefined) && effectiveInit > 0
+        ? Math.round((effectiveCost / effectiveInit) * 1000) / 1000
+        : undefined;
+
+    const colorValue = body.color !== undefined ? body.color : body.colorName;
+    const batchValue = body.batchLotNumber !== undefined ? body.batchLotNumber : body.batchNumber;
 
     const updated = await db.filamentSpool.update({
       where: { id: params.id },
       data: {
         currentWeightG: newWeight,
+        reorderLevelG: newReorder,
         status: newStatus,
         ...(body.spoolCode && { spoolCode: body.spoolCode }),
         ...(body.brand && { brand: body.brand }),
         ...(body.material && { material: body.material }),
-        ...(body.colorName && { colorName: body.colorName }),
+        ...(body.series !== undefined && { series: body.series }),
+        ...(colorValue && { color: colorValue }),
         ...(body.colorHex && { colorHex: body.colorHex }),
         ...(initialWeightG !== undefined && { initialWeightG }),
-        ...(costPerSpool !== undefined && { costPerSpool }),
+        ...(spoolCost !== undefined && { spoolCost }),
         ...(costPerGram !== undefined && { costPerGram }),
-        ...(body.reorderLevelG !== undefined && { reorderLevelG: parseFloat(body.reorderLevelG) }),
-        ...(body.batchNumber !== undefined && { batchNumber: body.batchNumber }),
+        ...(batchValue !== undefined && { batchLotNumber: batchValue }),
         ...(body.dryingStatus && { dryingStatus: body.dryingStatus }),
+        ...(body.dryingStatus === 'DRIED' && { lastDriedAt: new Date() }),
         ...(body.storageLocation !== undefined && { storageLocation: body.storageLocation }),
-        ...(body.notes !== undefined && { notes: body.notes }),
+        ...(body.supplier !== undefined && { supplier: body.supplier }),
       },
     });
 
+    if (newStatus === 'LOW' || newStatus === 'EMPTY') {
+      await createNotificationSafe({
+        type: 'LOW_STOCK',
+        entityType: 'FilamentSpool',
+        entityId: updated.id,
+        title: newStatus === 'EMPTY' ? `Spool Empty: ${updated.spoolCode}` : `Low Filament: ${updated.spoolCode}`,
+        message: `${updated.brand} ${updated.material} (${updated.color}) has ${Math.round(updated.currentWeightG)}g left (reorder: ${updated.reorderLevelG}g).`,
+        deduplicateUnread: true,
+      });
+    }
+    invalidateNotificationSyncCache();
+
     return NextResponse.json(updated);
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to update spool' }, { status: 500 });
+    return handlePrismaError(error, 'Failed to update spool');
   }
 }
 
@@ -87,8 +126,9 @@ export async function DELETE(
 ) {
   try {
     await db.filamentSpool.delete({ where: { id: params.id } });
+    invalidateNotificationSyncCache();
     return NextResponse.json({ success: true });
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to delete spool' }, { status: 500 });
+    return handlePrismaError(error, 'Failed to delete spool');
   }
 }

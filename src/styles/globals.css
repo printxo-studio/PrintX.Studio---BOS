@@ -41,9 +41,12 @@
   /* Brand Crimson */
   --accent-red: #DC143C;
   --accent-red-hover: #B81032;
+  --accent-red-dark: #B81032;
+  --accent-red-deep: #8E0B26;
   --accent-red-glow: rgba(220, 20, 60, 0.16);
   --accent-red-subtle: rgba(220, 20, 60, 0.09);
   --accent-red-border: rgba(220, 20, 60, 0.28);
+  --accent-red-shadow: rgba(220, 20, 60, 0.34);
 
   /* Active Pill High Contrast (Charcoal in light, White in dark) */
   --pill-active-bg: #171617;
@@ -138,9 +141,12 @@
   /* Brand Crimson */
   --accent-red: #DC143C;
   --accent-red-hover: #EF234C;
+  --accent-red-dark: #B81032;
+  --accent-red-deep: #8E0B26;
   --accent-red-glow: rgba(220, 20, 60, 0.24);
   --accent-red-subtle: rgba(220, 20, 60, 0.14);
   --accent-red-border: rgba(220, 20, 60, 0.35);
+  --accent-red-shadow: rgba(220, 20, 60, 0.44);
 
   /* Active Pill */
   --pill-active-bg: #F5F5F5;
@@ -383,19 +389,19 @@ code, pre, .font-mono {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--accent-red) 0%, #B81032 100%);
+  background: linear-gradient(135deg, var(--accent-red) 0%, var(--accent-red-dark) 100%);
   color: #FFFFFF;
-  box-shadow: 0 4px 0 #8E0B26, 0 6px 14px rgba(220, 20, 60, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  box-shadow: 0 4px 0 var(--accent-red-deep), 0 6px 14px var(--accent-red-glow), inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, var(--accent-red-hover) 0%, #9E0B28 100%);
-  box-shadow: 0 6px 0 #7C0820, 0 10px 22px rgba(220, 20, 60, 0.34);
+  background: linear-gradient(135deg, var(--accent-red-hover) 0%, var(--accent-red-dark) 100%);
+  box-shadow: 0 6px 0 var(--accent-red-deep), 0 10px 22px var(--accent-red-shadow);
   transform: translateY(-2px);
 }
 .btn-primary:active:not(:disabled) {
   transform: translateY(1px);
-  box-shadow: 0 1px 0 #8E0B26, 0 2px 6px rgba(220, 20, 60, 0.22);
-  background: linear-gradient(135deg, #B81032 0%, var(--accent-red) 100%);
+  box-shadow: 0 1px 0 var(--accent-red-deep), 0 2px 6px var(--accent-red-glow);
+  background: linear-gradient(135deg, var(--accent-red-dark) 0%, var(--accent-red) 100%);
 }
 
 .btn-secondary {
@@ -978,8 +984,36 @@ textarea.input {
 .dashboard-grid-2 > *,
 .dashboard-grid-analytics > *,
 .dashboard-grid-hero > *,
-.dashboard-grid-cascade > * {
+.dashboard-grid-cascade > *,
+.dashboard-quickapps-row > * {
   min-width: 0;
+}
+
+.dashboard-quickapps-row {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.dashboard-kpi-2x2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.quickapps-square-card {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+}
+
+.quickapp-tile-link:hover {
+  border-color: var(--accent-red-border) !important;
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
 }
 
 .responsive-grid-2 {
@@ -1073,9 +1107,9 @@ textarea.input {
   height: 52px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.24);
-  background: linear-gradient(135deg, var(--accent-red) 0%, #9E0B28 100%);
+  background: linear-gradient(135deg, var(--accent-red) 0%, var(--accent-red-dark) 100%);
   color: #FFFFFF;
-  box-shadow: 0 10px 26px rgba(220, 20, 60, 0.42), 0 4px 10px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 10px 26px var(--accent-red-shadow), 0 4px 10px rgba(0, 0, 0, 0.25);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1086,7 +1120,7 @@ textarea.input {
 
 .floating-ai-btn:hover {
   transform: translateY(-3px) scale(1.06);
-  box-shadow: 0 14px 32px rgba(220, 20, 60, 0.52), 0 6px 14px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 14px 32px var(--accent-red-shadow), 0 6px 14px rgba(0, 0, 0, 0.28);
 }
 
 .floating-ai-btn:active {
@@ -1163,8 +1197,13 @@ textarea.input {
 }
 
 @media (max-width: 960px) {
-  .dashboard-grid-2 {
+  .dashboard-grid-2,
+  .dashboard-quickapps-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .quickapps-square-card {
+    max-width: 340px;
+    margin: 0 auto;
   }
   .main-content,
   .main-content.sidebar-pinned {

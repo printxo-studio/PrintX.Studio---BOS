@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -40,7 +41,7 @@ export default function OrderDetailPage() {
   const fetchOrder = async () => {
     if (!params.id) return;
     try {
-      const res = await fetch(`/api/orders/${params.id}`);
+      const res = await fetch(`/api/orders/${params.id}`, { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         setOrder(data);
@@ -55,6 +56,11 @@ export default function OrderDetailPage() {
   useEffect(() => {
     fetchOrder();
   }, [params.id]);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void fetchOrder();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleUpdateStatus = async (field: string, value: string) => {
     setUpdating(true);
@@ -248,7 +254,7 @@ export default function OrderDetailPage() {
 
           {/* Queue Print Job */}
           <button
-            onClick={() => router.push(`/production?orderId=${order.id}`)}
+            onClick={() => router.push(`/production/new-job?orderId=${order.id}`)}
             className="btn btn-secondary btn-sm"
           >
             <Cpu size={14} /> Queue Print Job
@@ -581,7 +587,7 @@ export default function OrderDetailPage() {
               <Cpu size={16} color="var(--accent-red)" /> Production Print Jobs
             </div>
             <button
-              onClick={() => router.push(`/production?orderId=${order.id}`)}
+              onClick={() => router.push(`/production/new-job?orderId=${order.id}`)}
               className="btn btn-primary btn-sm"
             >
               <Plus size={13} /> Queue Job for Order

@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -38,7 +39,7 @@ export default function ProductDetailPage() {
   const fetchProduct = async () => {
     if (!params.id) return;
     try {
-      const res = await fetch(`/api/products/${params.id}`);
+      const res = await fetch(`/api/products/${params.id}`, { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         setProduct(data);
@@ -53,6 +54,11 @@ export default function ProductDetailPage() {
   useEffect(() => {
     fetchProduct();
   }, [params.id]);
+
+  // Keep all KPI cards, tables, and operational statuses live
+  useLiveRefresh(() => {
+    void fetchProduct();
+  }, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleReleaseVersion = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -220,7 +226,7 @@ export default function ProductDetailPage() {
             <GitBranch size={14} /> Release Revision (v{(parseFloat(product.currentVersion) + 0.1).toFixed(1)})
           </button>
           <button
-            onClick={() => router.push(`/production?productId=${product.id}`)}
+            onClick={() => router.push(`/production/new-job?productId=${product.id}`)}
             className="btn btn-primary btn-sm"
           >
             <Cpu size={14} /> Queue Print Job

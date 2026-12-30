@@ -27,6 +27,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { KPICard } from '@/components/ui/KPICard';
 import { Modal } from '@/components/ui/Modal';
 import { formatCurrency } from '@/lib/calculations';
+import { useLiveRefresh } from '@/lib/live';
 
 export default function CustomerDetailPage() {
   const params = useParams();
@@ -39,7 +40,7 @@ export default function CustomerDetailPage() {
 
   const loadCustomer = () => {
     if (!params.id) return;
-    fetch(`/api/crm/customers/${params.id}`)
+    fetch(`/api/crm/customers/${params.id}`, { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         setCustomer(data);
@@ -54,6 +55,8 @@ export default function CustomerDetailPage() {
   useEffect(() => {
     loadCustomer();
   }, [params.id]);
+
+  useLiveRefresh(loadCustomer, { intervalMs: 15000, refreshOnFocus: true });
 
   const handleOpenEdit = () => {
     if (!customer) return;
