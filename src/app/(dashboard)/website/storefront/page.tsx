@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Megaphone, Plus, Trash2, CheckCircle2, RefreshCw, Tag, Mail, Globe } from 'lucide-react';
+import { Megaphone, Plus, Trash2, CheckCircle2, RefreshCw, Tag, Mail, Globe, BellRing } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
 import { formatCurrency } from '@/lib/calculations';
@@ -10,6 +10,7 @@ export default function WebsiteStorefrontPage() {
   const [coupons, setCoupons] = useState<any[]>([]);
   const [banners, setBanners] = useState<any[]>([]);
   const [enquiries, setEnquiries] = useState<any[]>([]);
+  const [alerts, setAlerts] = useState<any[]>([]);
   const [config, setConfig] = useState<any>({
     whatsappUrl: '',
     instagramUrl: '',
@@ -31,6 +32,19 @@ export default function WebsiteStorefrontPage() {
   const [bannerModal, setBannerModal] = useState(false);
   const [bannerForm, setBannerForm] = useState({ id: '', title: '', subtitle: '', badgeText: '', ctaText: '', ctaHref: '/custom-print', placement: 'PROMO', displayOrder: 1, isActive: true });
 
+  const [alertModal, setAlertModal] = useState(false);
+  const [alertForm, setAlertForm] = useState({
+    id: '',
+    title: '',
+    message: '',
+    type: 'OFFER',
+    badgeText: 'Offer',
+    couponCode: '',
+    ctaHref: '/products',
+    isActive: true,
+    createdAt: '',
+  });
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3200);
@@ -45,6 +59,7 @@ export default function WebsiteStorefrontPage() {
         setCoupons(d.coupons || []);
         setBanners(d.banners || []);
         setEnquiries(d.enquiries || []);
+        setAlerts(d.alerts || []);
         if (d.config) setConfig(d.config);
       }
     } finally {
@@ -113,6 +128,44 @@ export default function WebsiteStorefrontPage() {
     showToast('Enquiry updated.');
   };
 
+  const saveAlert = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch('/api/website/storefront', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'UPSERT_ALERT', ...alertForm }),
+    });
+    if (res.ok) {
+      setAlertModal(false);
+      fetchData();
+      showToast('Live alert / offer published to Website!');
+    }
+  };
+
+  const toggleAlert = async (a: any) => {
+    const res = await fetch('/api/website/storefront', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'TOGGLE_ALERT', id: a.id, isActive: !a.isActive }),
+    });
+    if (res.ok) {
+      fetchData();
+      showToast(!a.isActive ? 'Alert activated live on Website.' : 'Alert paused.');
+    }
+  };
+
+  const deleteAlert = async (id: string) => {
+    const res = await fetch('/api/website/storefront', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'DELETE_ALERT', id }),
+    });
+    if (res.ok) {
+      fetchData();
+      showToast('Alert removed.');
+    }
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {toast && (
@@ -176,6 +229,89 @@ export default function WebsiteStorefrontPage() {
           </div>
         </div>
       </form>
+
+      {/* Live Alerts & Real-Time Website Offers */}
+      <div className="card">
+        <div className="card-header">
+          <div>
+            <h3 className="card-title"><BellRing size={16} color="var(--accent-red)" /> Real-Time Website Alerts &amp; Offers ({alerts.length})</h3>
+            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Published alerts push live to Website visitors in real time (bell feed, pop-up toast &amp; browser notification)</span>
+          </div>
+          <button
+            onClick={() => {
+              setAlertForm({
+                id: '',
+                title: '',
+                message: '',
+                type: 'OFFER',
+                badgeText: 'Offer',
+                couponCode: '',
+                ctaHref: '/products',
+                isActive: true,
+                createdAt: '',
+              });
+              setAlertModal(true);
+            }}
+            className="btn btn-primary btn-sm"
+          >
+            <Plus size={14} /> New Alert / Offer
+          </button>
+        </div>
+        {alerts.length === 0 ? (
+          <p style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+            No custom live alerts yet. Active coupons &amp; sale items still sync automatically.
+          </p>
+        ) : (
+          <div className="table-container" style={{ boxShadow: 'none' }}>
+            <table className="data-table">
+              <thead><tr><th>Alert / Offer</th><th>Type</th><th>Promo Code</th><th>Target</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>
+                {alerts.map((al) => (
+                  <tr key={al.id}>
+                    <td>
+                      <strong>{al.title}</strong>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{al.message}</div>
+                    </td>
+                    <td><StatusBadge status={al.type === 'ALERT' ? 'WARNING' : 'INFO'} label={al.type} /></td>
+                    <td style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--accent-red)' }}>{al.couponCode || '—'}</td>
+                    <td style={{ fontSize: 12 }}>{al.ctaHref || '/products'}</td>
+                    <td><StatusBadge status={al.isActive ? 'ACTIVE' : 'INACTIVE'} /></td>
+                    <td>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button onClick={() => toggleAlert(al)} className="btn btn-secondary btn-sm">
+                          {al.isActive ? 'Pause' : 'Publish'}
+                        </button>
+                        <button
+                          onClick={() => {
+                            setAlertForm({
+                              id: al.id,
+                              title: al.title || '',
+                              message: al.message || '',
+                              type: al.type || 'OFFER',
+                              badgeText: al.badgeText || 'Offer',
+                              couponCode: al.couponCode || '',
+                              ctaHref: al.ctaHref || '/products',
+                              isActive: Boolean(al.isActive),
+                              createdAt: al.createdAt || '',
+                            });
+                            setAlertModal(true);
+                          }}
+                          className="btn btn-secondary btn-sm"
+                        >
+                          Edit
+                        </button>
+                        <button onClick={() => deleteAlert(al.id)} className="btn btn-danger btn-sm">
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
 
       {/* Coupons */}
       <div className="card">
@@ -303,6 +439,50 @@ export default function WebsiteStorefrontPage() {
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button type="button" onClick={() => setBannerModal(false)} className="btn btn-secondary">Cancel</button>
             <button type="submit" className="btn btn-primary">Save Banner</button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal isOpen={alertModal} onClose={() => setAlertModal(false)} title="Broadcast Live Website Alert / Offer">
+        <form onSubmit={saveAlert} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Headline *</label>
+            <input className="form-control" required placeholder="e.g. Weekend Flash Sale — 15% Off Engineering Prints" value={alertForm.title} onChange={(e) => setAlertForm({ ...alertForm, title: e.target.value })} />
+          </div>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Message Details</label>
+            <textarea className="form-control" rows={2} placeholder="Use code FLASH15 before midnight..." value={alertForm.message} onChange={(e) => setAlertForm({ ...alertForm, message: e.target.value })} />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label">Category</label>
+              <select className="form-control" value={alertForm.type} onChange={(e) => setAlertForm({ ...alertForm, type: e.target.value })}>
+                <option value="OFFER">Special Offer</option>
+                <option value="FLASH_SALE">Flash Sale</option>
+                <option value="COUPON">Promo Coupon</option>
+                <option value="ALERT">Studio Alert</option>
+              </select>
+            </div>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label">Badge Label</label>
+              <input className="form-control" placeholder="Offer / Flash / Alert" value={alertForm.badgeText} onChange={(e) => setAlertForm({ ...alertForm, badgeText: e.target.value })} />
+            </div>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label">Coupon Code (optional)</label>
+              <input className="form-control" placeholder="WELCOME10" value={alertForm.couponCode} onChange={(e) => setAlertForm({ ...alertForm, couponCode: e.target.value })} />
+            </div>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label">Destination Link</label>
+              <input className="form-control" placeholder="/products or /custom-print" value={alertForm.ctaHref} onChange={(e) => setAlertForm({ ...alertForm, ctaHref: e.target.value })} />
+            </div>
+          </div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5 }}>
+            <input type="checkbox" checked={alertForm.isActive} onChange={(e) => setAlertForm({ ...alertForm, isActive: e.target.checked })} />
+            Active immediately on Customer Website
+          </label>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <button type="button" onClick={() => setAlertModal(false)} className="btn btn-secondary">Cancel</button>
+            <button type="submit" className="btn btn-primary">Save &amp; Push Live</button>
           </div>
         </form>
       </Modal>

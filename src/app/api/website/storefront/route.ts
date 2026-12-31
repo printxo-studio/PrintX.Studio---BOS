@@ -18,7 +18,7 @@ const DEFAULT_STOREFRONT_CONFIG = {
 
 export async function GET() {
   try {
-    const [coupons, banners, enquiries, configRow] = await Promise.all([
+    const [coupons, banners, enquiries, configRow, alertsRow] = await Promise.all([
       db.coupon.findMany({ orderBy: { code: 'asc' } }),
       db.websiteBanner.findMany({ orderBy: [{ displayOrder: 'asc' }, { createdAt: 'desc' }] }),
       db.websiteEnquiry.findMany({
@@ -26,6 +26,7 @@ export async function GET() {
         include: { customer: { select: { id: true, name: true, customerCode: true } } },
       }),
       db.setting.findUnique({ where: { key: 'WEBSITE_STOREFRONT_CONFIG' } }),
+      db.setting.findUnique({ where: { key: 'WEBSITE_LIVE_ALERTS' } }),
     ]);
 
     let config = { ...DEFAULT_STOREFRONT_CONFIG };
@@ -35,12 +36,21 @@ export async function GET() {
       } catch {}
     }
 
+    let alerts: any[] = [];
+    if (alertsRow?.value) {
+      try {
+        const parsed = JSON.parse(alertsRow.value);
+        if (Array.isArray(parsed)) alerts = parsed;
+      } catch {}
+    }
+
     return NextResponse.json({
       success: true,
       coupons,
       banners,
       enquiries,
       config,
+      alerts,
     });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Failed to load storefront data' }, { status: 500 });
@@ -145,6 +155,59 @@ export async function POST(request: Request) {
         },
       });
       return NextResponse.json({ success: true, enquiry });
+    }
+
+    if (action === 'UPSERT_ALERT' || action === 'TOGGLE_ALERT' || action === 'DELETE_ALERT') {
+      const existingRow = await db.setting.findUnique({ where: { key: 'WEBSITE_LIVE_ALERTS' } });
+      let list: any[] = [];
+      if (existingRow?.value) {
+        try {
+          const parsed = JSON.parse(existingRow.value);
+          if (Array.isArray(parsed)) list = parsed;
+        } catch {}
+      }
+
+      const nowIso = new Date().toISOString();
+      if (action === 'DELETE_ALERT') {
+        list = list.filter((a) => a.id !== body.id);
+      } else if (action === 'TOGGLE_ALERT') {
+        list = list.map((a) =>
+          a.id === body.id ? { ...a, isActive: body.isActive !== undefined ? Boolean(body.isActive) : !a.isActive, updatedAt: nowIso } : a
+        );
+      } else {
+        if (!body.title || !String(body.title).trim()) {
+          return NextResponse.json({ error: 'Alert title is required' }, { status: 400 });
+        }
+        const entry = {
+          id: body.id || `alert_${Date.now()}`,
+          title: String(body.title).trim(),
+          message: String(body.message || '').trim(),
+          type: ['OFFER', 'FLASH_SALE', 'COUPON', 'ALERT'].includes(body.type) ? body.type : 'OFFER',
+          badgeText: String(body.badgeText || 'Live').trim(),
+          couponCode: body.couponCode ? String(body.couponCode).trim().toUpperCase() : '',
+          ctaHref: String(body.ctaHref || '/products').trim() || '/products',
+          isActive: body.isActive !== undefined ? Boolean(body.isActive) : true,
+          updatedAt: nowIso,
+          createdAt: body.createdAt || nowIso,
+        };
+        if (body.id) {
+          list = list.map((a) => (a.id === body.id ? entry : a));
+        } else {
+          list = [entry, ...list];
+        }
+      }
+
+      await db.setting.upsert({
+        where: { key: 'WEBSITE_LIVE_ALERTS' },
+        update: { category: 'WEBSITE', value: JSON.stringify(list) },
+        create: {
+          key: 'WEBSITE_LIVE_ALERTS',
+          category: 'WEBSITE',
+          description: 'BOS-managed real-time alerts and special offers for Website visitors',
+          value: JSON.stringify(list),
+        },
+      });
+      return NextResponse.json({ success: true, alerts: list });
     }
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
