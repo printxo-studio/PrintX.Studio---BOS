@@ -4,12 +4,15 @@ import React, { useEffect, useState } from 'react';
 import { Palette, Plus, Check, X, RefreshCw, CheckCircle2, Layers } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
+import { BAMBU_FILAMENT_COLORS, BAMBU_FILAMENT_LINES } from '@/lib/bambu-colors';
 
 export default function WebsiteMaterialsPage() {
   const [materials, setMaterials] = useState<any[]>([]);
   const [colors, setColors] = useState<any[]>([]);
   const [links, setLinks] = useState<any[]>([]);
   const [spools, setSpools] = useState<any[]>([]);
+  const [customColorStock, setCustomColorStock] = useState<Record<string, 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK'>>({});
+  const [bambuLineFilter, setBambuLineFilter] = useState<string>('PLA Basic');
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -53,6 +56,7 @@ export default function WebsiteMaterialsPage() {
         setColors(d.colors || []);
         setLinks(d.compatibilityLinks || []);
         setSpools(d.spools || []);
+        setCustomColorStock(d.customColorStock || {});
       }
     } finally {
       setLoading(false);
@@ -83,6 +87,20 @@ export default function WebsiteMaterialsPage() {
     if (res.ok) {
       fetchData();
       showToast(!current ? 'Combination enabled on website.' : 'Combination disabled on website.');
+    }
+  };
+
+  const setBambuStock = async (code: string, stockStatus: 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK') => {
+    setCustomColorStock((prev) => ({ ...prev, [code]: stockStatus }));
+    const res = await fetch('/api/website/materials', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'SET_CUSTOM_COLOR_STOCK', code, stockStatus }),
+    });
+    if (res.ok) {
+      showToast(`Updated ${code} stock to ${stockStatus.replace('_', ' ')}.`);
+    } else {
+      fetchData();
     }
   };
 
@@ -262,6 +280,83 @@ export default function WebsiteMaterialsPage() {
               ))}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      {/* Bambu Lab Custom Colour Stock Availability (Syncs to Website Custom Print) */}
+      <div className="card">
+        <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <div>
+            <h3 className="card-title"><Palette size={16} color="var(--accent-red)" /> Custom Colour Stock Availability (Bambu Lab)</h3>
+            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Updates live In Stock / Low Stock / Out of Stock status on the Website Custom Print page</span>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {BAMBU_FILAMENT_LINES.map((line) => (
+              <button
+                key={line}
+                type="button"
+                onClick={() => setBambuLineFilter(line)}
+                className={`btn btn-sm ${bambuLineFilter === line ? 'btn-primary' : 'btn-secondary'}`}
+              >
+                {line}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(235px, 1fr))', gap: 10 }}>
+          {BAMBU_FILAMENT_COLORS.filter((c) => c.line === bambuLineFilter).map((sw) => {
+            const status = customColorStock[sw.code] || 'IN_STOCK';
+            return (
+              <div
+                key={sw.code}
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  border: '1px solid var(--border-subtle)',
+                  backgroundColor: 'var(--bg-surface)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                    <span
+                      style={{
+                        width: 18,
+                        height: 18,
+                        borderRadius: '50%',
+                        backgroundColor: sw.hex,
+                        border: '1px solid var(--border-strong)',
+                        flexShrink: 0,
+                      }}
+                    />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 12.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sw.name}</div>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontFamily: 'monospace' }}>{sw.code}</div>
+                    </div>
+                  </div>
+                  <StatusBadge
+                    status={status === 'IN_STOCK' ? 'APPROVED' : status === 'LOW_STOCK' ? 'WARNING' : 'REJECTED'}
+                    label={status === 'IN_STOCK' ? 'In Stock' : status === 'LOW_STOCK' ? 'Low' : 'Out'}
+                  />
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
+                  {(['IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK'] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setBambuStock(sw.code, st)}
+                      className={`btn btn-sm ${status === st ? 'btn-primary' : 'btn-secondary'}`}
+                      style={{ fontSize: 10.5, padding: '4px 6px' }}
+                    >
+                      {st === 'IN_STOCK' ? 'In Stock' : st === 'LOW_STOCK' ? 'Low' : 'Out'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 

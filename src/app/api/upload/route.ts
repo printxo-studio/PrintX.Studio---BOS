@@ -56,10 +56,14 @@ export async function POST(request: Request) {
       }
 
       const assetId = `stl_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-      const modelsDir = path.join(process.cwd(), 'public', 'uploads', 'models');
-      await mkdir(modelsDir, { recursive: true });
       const storedFilename = `${assetId}.stl`;
-      await writeFile(path.join(modelsDir, storedFilename), buffer);
+      try {
+        const modelsDir = path.join(process.cwd(), 'public', 'uploads', 'models');
+        await mkdir(modelsDir, { recursive: true });
+        await writeFile(path.join(modelsDir, storedFilename), buffer);
+      } catch {
+        // Ignore read-only FS errors in serverless environments (DB mirror holds the asset)
+      }
 
       if (buffer.length <= MAX_DB_MIRROR_BYTES) {
         await db.setting.upsert({
@@ -116,19 +120,64 @@ export async function POST(request: Request) {
       );
     }
 
-    const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-    await mkdir(uploadsDir, { recursive: true });
-
+    const imgId = `img_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
     const filename = `logo-${Date.now()}${safeExt}`;
-    const filepath = path.join(uploadsDir, filename);
-    await writeFile(filepath, buffer);
+    const mimeMap: Record<string, string> = {
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.webp': 'image/webp',
+      '.gif': 'image/gif',
+      '.svg': 'image/svg+xml',
+    };
 
-    return NextResponse.json({
-      success: true,
-      url: `/uploads/${filename}`,
-      filename,
-      size: buffer.length,
-    });
+    try {
+      const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
+      await mkdir(uploadsDir, { recursive: true });
+      const filepath = path.join(uploadsDir, filename);
+      await writeFile(filepath, buffer);
+      return NextResponse.json({
+        success: true,
+        url: `/uploads/${filename}`,
+        filename,
+        size: buffer.length,
+      });
+    } catch {
+      // Fallback to shared DB if serverless FS is read-only
+      await db.setting.upsert({
+        where: { key: `STL_ASSET:${imgId}` },
+        update: {
+          category: 'UPLOAD_IMAGE',
+          value: JSON.stringify({
+            id: imgId,
+            originalName: file.name,
+            storedFilename: filename,
+            size: buffer.length,
+            mimeType: mimeMap[safeExt] || 'image/png',
+            base64: buffer.toString('base64'),
+          }),
+        },
+        create: {
+          key: `STL_ASSET:${imgId}`,
+          category: 'UPLOAD_IMAGE',
+          description: `Uploaded image ${file.name}`,
+          value: JSON.stringify({
+            id: imgId,
+            originalName: file.name,
+            storedFilename: filename,
+            size: buffer.length,
+            mimeType: mimeMap[safeExt] || 'image/png',
+            base64: buffer.toString('base64'),
+          }),
+        },
+      });
+      return NextResponse.json({
+        success: true,
+        url: `/api/models/${imgId}`,
+        filename,
+        size: buffer.length,
+      });
+    }
   } catch (error: any) {
     console.error('Upload error:', error);
     return NextResponse.json(

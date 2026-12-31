@@ -16,6 +16,27 @@ export async function GET(
       return NextResponse.json({ error: 'File record not found' }, { status: 404 });
     }
 
+    // Shared DB file store (CUSTOM_FILE:<id>)
+    const customMatch = file.fileUrl.match(/\/api\/custom-print\/files\/([a-zA-Z0-9_-]+)/);
+    const dbAssetId = customMatch?.[1] || (file.storedFilename?.startsWith('cfile_') ? file.storedFilename : null);
+    if (dbAssetId) {
+      const assetRow = await db.setting.findUnique({
+        where: { key: `CUSTOM_FILE:${dbAssetId}` },
+      });
+      if (assetRow?.value) {
+        const parsed = JSON.parse(assetRow.value);
+        if (parsed.base64) {
+          const buf = Buffer.from(parsed.base64, 'base64');
+          return new NextResponse(buf, {
+            headers: {
+              'Content-Type': parsed.mimeType || 'application/octet-stream',
+              'Content-Disposition': `attachment; filename="${encodeURIComponent(file.filename)}"`,
+            },
+          });
+        }
+      }
+    }
+
     // Remote URL (e.g. Cloudinary / S3)
     if (file.fileUrl.startsWith('http://') || file.fileUrl.startsWith('https://')) {
       const upstream = await fetch(file.fileUrl);

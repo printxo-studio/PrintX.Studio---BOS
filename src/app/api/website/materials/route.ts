@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     await ensureWebsiteDefaults();
-    const [materials, colors, links, bosMaterials, spools] = await Promise.all([
+    const [materials, colors, links, bosMaterials, spools, stockRow] = await Promise.all([
       db.websiteMaterial.findMany({
         orderBy: [{ displayOrder: 'asc' }, { name: 'asc' }],
         include: {
@@ -31,7 +31,15 @@ export async function GET() {
       db.filamentSpool.findMany({
         select: { id: true, material: true, color: true, colorHex: true, currentWeightG: true, status: true },
       }),
+      db.setting.findUnique({ where: { key: 'CUSTOM_COLOR_STOCK_MAP' } }),
     ]);
+
+    let customColorStock: Record<string, 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK'> = {};
+    if (stockRow?.value) {
+      try {
+        customColorStock = JSON.parse(stockRow.value);
+      } catch {}
+    }
 
     return NextResponse.json({
       success: true,
@@ -40,6 +48,7 @@ export async function GET() {
       compatibilityLinks: links,
       bosMaterials,
       spools,
+      customColorStock,
     });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Failed to load materials & colours' }, { status: 500 });
@@ -148,6 +157,33 @@ export async function POST(request: Request) {
         },
       });
       return NextResponse.json({ success: true, link });
+    }
+
+    if (action === 'SET_CUSTOM_COLOR_STOCK') {
+      const code = String(body.code || '').trim();
+      const stockStatus = body.stockStatus as 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
+      if (!code || !['IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK'].includes(stockStatus)) {
+        return NextResponse.json({ error: 'Valid code and stockStatus required.' }, { status: 400 });
+      }
+      const existing = await db.setting.findUnique({ where: { key: 'CUSTOM_COLOR_STOCK_MAP' } });
+      let currentMap: Record<string, string> = {};
+      if (existing?.value) {
+        try {
+          currentMap = JSON.parse(existing.value);
+        } catch {}
+      }
+      currentMap[code] = stockStatus;
+      await db.setting.upsert({
+        where: { key: 'CUSTOM_COLOR_STOCK_MAP' },
+        update: { category: 'WEBSITE', value: JSON.stringify(currentMap) },
+        create: {
+          key: 'CUSTOM_COLOR_STOCK_MAP',
+          category: 'WEBSITE',
+          description: 'BOS custom Bambu Lab colour stock availability for website custom prints',
+          value: JSON.stringify(currentMap),
+        },
+      });
+      return NextResponse.json({ success: true, customColorStock: currentMap });
     }
 
     return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
