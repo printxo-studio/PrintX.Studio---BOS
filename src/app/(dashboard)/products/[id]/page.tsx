@@ -23,6 +23,9 @@ import {
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
 import { formatCurrency } from '@/lib/calculations';
+import { normalizeProductColorConfig } from '@/lib/bambu-colors';
+import { ProductColorConfigField } from '@/components/products/ProductColorConfigField';
+import { StlUploadField } from '@/components/products/StlUploadField';
 
 export default function ProductDetailPage() {
   const params = useParams();
@@ -89,6 +92,7 @@ export default function ProductDetailPage() {
 
   const handleOpenEditProduct = () => {
     if (!product) return;
+    const activeVersion = product.versions?.find((v: any) => v.active) || product.versions?.[0];
     setEditFormData({
       name: product.name || '',
       sku: product.sku || '',
@@ -105,6 +109,10 @@ export default function ProductDetailPage() {
       infillPercent: product.infillPercent || 20,
       wallCount: product.wallCount || 3,
       description: product.description || '',
+      stlFileUrl: activeVersion?.stlFileUrl || '',
+      stlFileName: '',
+      stlFileSize: 0,
+      colorConfig: normalizeProductColorConfig(product.specifications, product.colorOptions),
     });
     setIsEditModalOpen(true);
   };
@@ -589,13 +597,10 @@ export default function ProductDetailPage() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">Updated STL / 3MF File URL</label>
-            <input
-              type="text"
-              className="form-control"
-              value={versionForm.stlFileUrl}
-              onChange={(e) => setVersionForm({ ...versionForm, stlFileUrl: e.target.value })}
-              placeholder="https://..."
+            <label className="form-label">Updated STL File (.stl)</label>
+            <StlUploadField
+              stlFileUrl={versionForm.stlFileUrl}
+              onChange={(url) => setVersionForm({ ...versionForm, stlFileUrl: url })}
             />
           </div>
 
@@ -763,6 +768,28 @@ export default function ProductDetailPage() {
               value={editFormData.description || ''}
               onChange={(e) => setEditFormData({ ...editFormData, description: e.target.value })}
               style={{ width: '100%', marginTop: 4, resize: 'vertical' }}
+            />
+          </div>
+
+          <ProductColorConfigField
+            value={editFormData.colorConfig || { mode: 'CUSTOM' }}
+            onChange={(colorConfig) => setEditFormData({ ...editFormData, colorConfig })}
+          />
+
+          <div>
+            <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
+              Active Version STL CAD File (.stl)
+            </label>
+            <StlUploadField
+              stlFileUrl={editFormData.stlFileUrl || ''}
+              onChange={(url, meta) =>
+                setEditFormData({
+                  ...editFormData,
+                  stlFileUrl: url,
+                  stlFileName: meta?.filename || '',
+                  stlFileSize: meta?.size || 0,
+                })
+              }
             />
           </div>
 

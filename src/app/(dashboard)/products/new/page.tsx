@@ -13,6 +13,9 @@ import {
   Check,
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/calculations';
+import { ProductColorConfig } from '@/lib/bambu-colors';
+import { ProductColorConfigField } from '@/components/products/ProductColorConfigField';
+import { StlUploadField } from '@/components/products/StlUploadField';
 
 export default function NewProductPage() {
   const router = useRouter();
@@ -36,8 +39,11 @@ export default function NewProductPage() {
     sellingPrice: '1500',
     productionCost: '450',
     stlFileUrl: '',
+    stlFileName: '',
+    stlFileSize: 0,
     threeMfUrl: '',
     stepFileUrl: '',
+    colorConfig: { mode: 'CUSTOM' } as ProductColorConfig,
   });
 
   const selling = parseFloat(formData.sellingPrice) || 0;
@@ -252,29 +258,37 @@ export default function NewProductPage() {
                   <FileCode size={16} color="var(--accent-red)" /> CAD / Slicer File References
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-                <div className="form-group">
-                  <label className="form-label">STL File Storage URL / Key</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    value={formData.stlFileUrl}
-                    onChange={(e) => setFormData({ ...formData, stlFileUrl: e.target.value })}
-                    placeholder="https://.../part.stl"
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">3MF / Project File URL</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    value={formData.threeMfUrl}
-                    onChange={(e) => setFormData({ ...formData, threeMfUrl: e.target.value })}
-                    placeholder="https://.../part.3mf"
-                  />
-                </div>
+              <div className="form-group">
+                <label className="form-label">Product STL 3D Model File (.stl)</label>
+                <StlUploadField
+                  stlFileUrl={formData.stlFileUrl}
+                  onChange={(url, meta) =>
+                    setFormData({
+                      ...formData,
+                      stlFileUrl: url,
+                      stlFileName: meta?.filename || '',
+                      stlFileSize: meta?.size || 0,
+                    })
+                  }
+                />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">3MF / Project File URL</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={formData.threeMfUrl}
+                  onChange={(e) => setFormData({ ...formData, threeMfUrl: e.target.value })}
+                  placeholder="https://.../part.3mf"
+                />
               </div>
             </div>
+
+            {/* Website & Production Colour Configuration */}
+            <ProductColorConfigField
+              value={formData.colorConfig}
+              onChange={(colorConfig) => setFormData({ ...formData, colorConfig })}
+            />
           </div>
 
           {/* RIGHT COLUMN: COMMERCIALS */}

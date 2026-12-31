@@ -14,6 +14,7 @@ export default function WebsiteStorefrontPage() {
     whatsappUrl: '',
     instagramUrl: '',
     facebookUrl: '',
+    amazonUrl: '',
     freeShippingThreshold: 1499,
     standardShippingFee: 149,
     priorityShippingExtra: 200,
@@ -148,6 +149,10 @@ export default function WebsiteStorefrontPage() {
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label">Facebook URL</label>
             <input className="form-control" placeholder="https://facebook.com/..." value={config.facebookUrl || ''} onChange={(e) => setConfig({ ...config, facebookUrl: e.target.value })} />
+          </div>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Amazon Store URL</label>
+            <input className="form-control" placeholder="https://amazon.in/shops/..." value={config.amazonUrl || ''} onChange={(e) => setConfig({ ...config, amazonUrl: e.target.value })} />
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label">Free Shipping Threshold (₹)</label>

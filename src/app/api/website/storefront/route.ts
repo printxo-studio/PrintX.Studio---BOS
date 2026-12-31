@@ -7,6 +7,7 @@ const DEFAULT_STOREFRONT_CONFIG = {
   whatsappUrl: '',
   instagramUrl: '',
   facebookUrl: '',
+  amazonUrl: '',
   freeShippingThreshold: 1499,
   standardShippingFee: 149,
   priorityShippingExtra: 200,

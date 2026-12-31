@@ -19,6 +19,9 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
 import GlideSelect from '@/components/ui/GlideSelect';
 import { formatCurrency } from '@/lib/calculations';
+import { normalizeProductColorConfig, ProductColorConfig } from '@/lib/bambu-colors';
+import { ProductColorConfigField } from '@/components/products/ProductColorConfigField';
+import { StlUploadField } from '@/components/products/StlUploadField';
 
 export default function WebsiteProductsPage() {
   const [products, setProducts] = useState<any[]>([]);
@@ -50,7 +53,9 @@ export default function WebsiteProductsPage() {
     dimensions: '120 x 85 x 65 mm',
     materialName: 'PLA',
     allowedMaterials: ['PLA'],
-    colorOptions: ['Matte Black', 'Signal White'],
+    colorOptions: [] as string[],
+    colorConfig: { mode: 'CUSTOM' } as ProductColorConfig,
+    stlFileUrl: '',
     imageUrl: '',
     imagesText: '',
     specsText: '',
@@ -121,7 +126,9 @@ export default function WebsiteProductsPage() {
       dimensions: '120 x 85 x 65 mm',
       materialName: materials[0]?.code || 'PLA',
       allowedMaterials: [materials[0]?.code || 'PLA'],
-      colorOptions: ['Matte Black', 'Signal White'],
+      colorOptions: [],
+      colorConfig: { mode: 'CUSTOM' },
+      stlFileUrl: '',
       imageUrl: '',
       imagesText: '',
       specsText: '',
@@ -144,6 +151,7 @@ export default function WebsiteProductsPage() {
     });
     const imgs = Array.isArray(p.images) ? p.images.map((i: any) => (typeof i === 'string' ? i : i.url)).filter(Boolean) : [];
     const specsObj = p.specifications && typeof p.specifications === 'object' ? p.specifications : null;
+    const activeVersion = p.versions?.find((v: any) => v.active) || p.versions?.[0];
     setForm({
       name: p.name || '',
       sku: p.sku || '',
@@ -162,9 +170,16 @@ export default function WebsiteProductsPage() {
       materialName: p.materialName || 'PLA',
       allowedMaterials: Array.isArray(p.allowedMaterials) && p.allowedMaterials.length > 0 ? p.allowedMaterials : [p.materialName || 'PLA'],
       colorOptions: Array.isArray(p.colorOptions) ? p.colorOptions : [],
+      colorConfig: normalizeProductColorConfig(specsObj, p.colorOptions),
+      stlFileUrl: activeVersion?.stlFileUrl || '',
       imageUrl: p.imageUrl || imgs[0] || '',
       imagesText: imgs.join('\n'),
-      specsText: specsObj ? Object.entries(specsObj).map(([k, v]) => `${k}: ${v}`).join('\n') : '',
+      specsText: specsObj
+        ? Object.entries(specsObj)
+            .filter(([k]) => k !== 'colorConfig')
+            .map(([k, v]) => `${k}: ${v}`)
+            .join('\n')
+        : '',
       relatedProductIds: Array.isArray(p.relatedProductIds) ? p.relatedProductIds : [],
     });
     setModalOpen(true);
@@ -193,19 +208,20 @@ export default function WebsiteProductsPage() {
       .filter(Boolean)
       .map((url: string) => ({ url, altText: form.name }));
 
-    const specifications: Record<string, string> = {};
+    const specifications: Record<string, any> = {};
     form.specsText.split('\n').forEach((line: string) => {
       const idx = line.indexOf(':');
       if (idx > 0) {
         specifications[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
       }
     });
+    specifications.colorConfig = form.colorConfig || { mode: 'CUSTOM' };
 
     const payload = {
       ...form,
       images: images.length > 0 ? images : form.imageUrl ? [{ url: form.imageUrl, altText: form.name }] : [],
       imageUrl: form.imageUrl || images[0]?.url || null,
-      specifications: Object.keys(specifications).length > 0 ? specifications : null,
+      specifications,
     };
 
     const url = editId ? `/api/website/products/${editId}` : '/api/website/products';
@@ -440,18 +456,17 @@ export default function WebsiteProductsPage() {
             </div>
           </div>
 
+          <ProductColorConfigField
+            value={form.colorConfig || { mode: 'CUSTOM' }}
+            onChange={(colorConfig) => setForm({ ...form, colorConfig })}
+          />
+
           <div>
-            <label className="form-label" style={{ display: 'block', marginBottom: 6 }}>Available Colours</label>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {colors.map((c) => {
-                const active = form.colorOptions.includes(c.name);
-                return (
-                  <button type="button" key={c.id} onClick={() => setForm({ ...form, colorOptions: toggleArr(form.colorOptions, c.name) })} className={`btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`}>
-                    {c.name}
-                  </button>
-                );
-              })}
-            </div>
+            <label className="form-label" style={{ display: 'block', marginBottom: 6 }}>Product STL CAD Model (.stl)</label>
+            <StlUploadField
+              stlFileUrl={form.stlFileUrl || ''}
+              onChange={(url) => setForm({ ...form, stlFileUrl: url })}
+            />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>

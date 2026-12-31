@@ -38,60 +38,33 @@ function getFaviconUrl(url: string): string | null {
   return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`;
 }
 
+const PROVIDED_SOCIAL_PNG_MAP: Partial<Record<AppPresetId, string>> = {
+  instagram: '/images/social/instagram.png',
+  amazon: '/images/social/amazon.png',
+  whatsapp: '/images/social/whatsapp.png',
+  facebook: '/images/social/facebook.png',
+};
+
 function BrandLogoSvg({ preset, size = 24, fill = false }: { preset: AppPresetId; size?: number; fill?: boolean }) {
+  const pngSrc = PROVIDED_SOCIAL_PNG_MAP[preset];
+  if (pngSrc) {
+    return (
+      <img
+        src={pngSrc}
+        alt={`${preset} icon`}
+        style={{
+          width: fill ? '100%' : size,
+          height: fill ? '100%' : size,
+          objectFit: 'contain',
+          display: 'block',
+        }}
+      />
+    );
+  }
+
   const w = fill ? '100%' : size;
   const h = fill ? '100%' : size;
   switch (preset) {
-    case 'instagram':
-      return (
-        <svg width={w} height={h} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="ig-grad" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#F58529" />
-              <stop offset="35%" stopColor="#DD2A7B" />
-              <stop offset="70%" stopColor="#8134AF" />
-              <stop offset="100%" stopColor="#515BD4" />
-            </linearGradient>
-          </defs>
-          <rect x="2" y="2" width="20" height="20" rx="6" fill="url(#ig-grad)" />
-          <rect x="6.2" y="6.2" width="11.6" height="11.6" rx="3.6" stroke="#FFFFFF" strokeWidth="1.8" />
-          <circle cx="12" cy="12" r="2.8" stroke="#FFFFFF" strokeWidth="1.8" />
-          <circle cx="15.7" cy="8.3" r="0.9" fill="#FFFFFF" />
-        </svg>
-      );
-    case 'amazon':
-      return (
-        <svg width={w} height={h} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <rect x="2" y="2" width="20" height="20" rx="6" fill="#232F3E" />
-          <path
-            d="M14.7 13.7c-.8.8-1.9 1.2-3 1.2-1.4 0-2.3-.7-2.3-1.8 0-1.4 1.2-2.2 3.3-2.3h1.3v.6c0 .9-.1 1.7.7 2.3Zm-1.2-4.6c-1.8 0-3.3.7-3.9 2.2l1.6.5c.3-.8 1-1.2 2-1.2 1 0 1.6.5 1.6 1.3v.3h-1.3c-2.8.1-4.7 1.1-4.7 3.2 0 1.8 1.4 3 3.4 3 1.3 0 2.4-.5 3.1-1.4.2.5.5.9 1 1.2l1.3-1c-.5-.5-.7-1-.7-1.9v-3c0-2.2-1.3-3.2-3.4-3.2Z"
-            fill="#FFFFFF"
-          />
-          <path
-            d="M6.2 17.5c3.4 2.1 8.3 2.2 11.7.2"
-            stroke="#FF9900"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
-          <path d="M16.9 16.5l1.8.8-.6 1.9" stroke="#FF9900" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-    case 'whatsapp':
-      return (
-        <svg width={w} height={h} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <rect x="2" y="2" width="20" height="20" rx="6" fill="#25D366" />
-          <path
-            d="M12 6a5.8 5.8 0 0 0-5 8.7L6.2 18l3.4-.9A5.8 5.8 0 1 0 12 6Z"
-            stroke="#FFFFFF"
-            strokeWidth="1.7"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M9.8 9.6c.2-.3.5-.3.7 0l.6.9c.1.2.1.4 0 .6l-.4.4c.4.8 1 1.4 1.8 1.8l.4-.4c.2-.1.4-.1.6 0l.9.6c.2.2.3.5.1.7-.4.5-1 .8-1.7.7-1.9-.3-3.5-1.9-3.8-3.8-.1-.6.2-1.2.8-1.5Z"
-            fill="#FFFFFF"
-          />
-        </svg>
-      );
     case 'youtube':
       return (
         <svg width={w} height={h} viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -167,6 +140,22 @@ function AppLogoDisplay({
   failedMap: Record<string, boolean>;
   onFaviconError: (key: string) => void;
 }) {
+  const providedPng = PROVIDED_SOCIAL_PNG_MAP[preset];
+  if (providedPng) {
+    return (
+      <img
+        src={providedPng}
+        alt={`${label} logo`}
+        style={{
+          width: fill ? '84%' : size,
+          height: fill ? '84%' : size,
+          objectFit: 'contain',
+          display: 'block',
+        }}
+      />
+    );
+  }
+
   const faviconUrl = url ? getFaviconUrl(url) : null;
   const key = `${preset}:${url}`;
 

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { normalizeProductColorConfig } from '@/lib/bambu-colors';
 
 export async function PATCH(
   request: Request,
@@ -7,7 +8,10 @@ export async function PATCH(
 ) {
   try {
     const body = await request.json();
-    const current = await db.product.findUnique({ where: { id: params.id } });
+    const current = await db.product.findUnique({
+      where: { id: params.id },
+      include: { versions: { orderBy: { createdAt: 'desc' } } },
+    });
     if (!current) {
       return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     }
@@ -47,7 +51,27 @@ export async function PATCH(
     if (body.materialName !== undefined) updateData.materialName = body.materialName;
     if (body.allowedMaterials !== undefined) updateData.allowedMaterials = body.allowedMaterials;
     if (body.colorOptions !== undefined) updateData.colorOptions = body.colorOptions;
-    if (body.specifications !== undefined) updateData.specifications = body.specifications;
+    if (body.specifications !== undefined || body.colorConfig !== undefined) {
+      const baseSpecs =
+        body.specifications && typeof body.specifications === 'object' && !Array.isArray(body.specifications)
+          ? { ...body.specifications }
+          : current.specifications && typeof current.specifications === 'object' && !Array.isArray(current.specifications)
+          ? { ...(current.specifications as Record<string, any>) }
+          : {};
+
+      if (body.colorConfig && body.colorConfig.mode) {
+        const cfg = normalizeProductColorConfig({ colorConfig: body.colorConfig }, body.colorOptions);
+        baseSpecs.colorConfig = cfg;
+        if (cfg.mode === 'SINGLE' && cfg.singleColorName?.trim()) {
+          updateData.colorOptions = [cfg.singleColorName.trim()];
+        } else if (cfg.mode === 'MULTICOLOUR') {
+          updateData.colorOptions = [cfg.multicolourLabel?.trim() || 'Multicolour'];
+        } else {
+          updateData.colorOptions = [];
+        }
+      }
+      updateData.specifications = Object.keys(baseSpecs).length > 0 ? baseSpecs : null;
+    }
     if (body.relatedProductIds !== undefined) updateData.relatedProductIds = body.relatedProductIds;
     if (body.imageUrl !== undefined) updateData.imageUrl = body.imageUrl;
     if (body.images !== undefined) updateData.images = body.images;
@@ -61,6 +85,28 @@ export async function PATCH(
         where: { id: params.id },
         data: updateData,
       });
+
+      if (body.stlFileUrl !== undefined) {
+        const nextStl = body.stlFileUrl ? String(body.stlFileUrl).trim() : null;
+        const activeVersion = current.versions?.find((v) => v.active) || current.versions?.[0];
+        if (activeVersion) {
+          await tx.productVersion.update({
+            where: { id: activeVersion.id },
+            data: { stlFileUrl: nextStl },
+          });
+        } else if (nextStl) {
+          await tx.productVersion.create({
+            data: {
+              productId: params.id,
+              version: current.currentVersion || '1.0',
+              revision: 1,
+              changeLog: 'Website STL file attached',
+              stlFileUrl: nextStl,
+              active: true,
+            },
+          });
+        }
+      }
 
       if (Array.isArray(body.variants)) {
         await tx.productVariant.deleteMany({ where: { productId: params.id } });

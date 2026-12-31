@@ -29,6 +29,9 @@ import HoldButton from '@/components/ui/HoldButton';
 import { FolderDeck, FolderGroup } from '@/components/ui/FolderDeck';
 import { formatCurrency } from '@/lib/calculations';
 import { DATE_RANGE_OPTIONS, matchesDateRange } from '@/lib/dateFilters';
+import { normalizeProductColorConfig } from '@/lib/bambu-colors';
+import { ProductColorConfigField } from '@/components/products/ProductColorConfigField';
+import { StlUploadField } from '@/components/products/StlUploadField';
 
 export default function ProductsCataloguePage() {
   const router = useRouter();
@@ -83,6 +86,7 @@ export default function ProductsCataloguePage() {
   });
 
   const handleOpenEditProduct = (product: any) => {
+    const activeVersion = product.versions?.find((v: any) => v.active) || product.versions?.[0];
     setEditFormData({
       id: product.id,
       name: product.name || '',
@@ -95,6 +99,10 @@ export default function ProductsCataloguePage() {
       standardPrintTimeHours: product.standardPrintTimeHours || 0,
       standardFilamentGrams: product.standardFilamentGrams || 0,
       description: product.description || '',
+      stlFileUrl: activeVersion?.stlFileUrl || '',
+      stlFileName: '',
+      stlFileSize: 0,
+      colorConfig: normalizeProductColorConfig(product.specifications, product.colorOptions),
     });
     setIsEditModalOpen(true);
   };
@@ -636,6 +644,28 @@ export default function ProductsCataloguePage() {
               value={editFormData.description || ''}
               onChange={(e) => setEditFormData({ ...editFormData, description: e.target.value })}
               style={{ width: '100%', marginTop: 4, resize: 'vertical' }}
+            />
+          </div>
+
+          <ProductColorConfigField
+            value={editFormData.colorConfig || { mode: 'CUSTOM' }}
+            onChange={(colorConfig) => setEditFormData({ ...editFormData, colorConfig })}
+          />
+
+          <div>
+            <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
+              Product STL CAD File (.stl)
+            </label>
+            <StlUploadField
+              stlFileUrl={editFormData.stlFileUrl || ''}
+              onChange={(url, meta) =>
+                setEditFormData({
+                  ...editFormData,
+                  stlFileUrl: url,
+                  stlFileName: meta?.filename || '',
+                  stlFileSize: meta?.size || 0,
+                })
+              }
             />
           </div>
 

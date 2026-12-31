@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { ensureWebsiteDefaults } from '@/lib/website-seed';
+import { normalizeProductColorConfig } from '@/lib/bambu-colors';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,7 @@ export async function GET() {
         include: {
           categoryRef: { select: { id: true, name: true, slug: true } },
           variants: { include: { color: true } },
+          versions: { orderBy: { createdAt: 'desc' } },
           _count: {
             select: { orderItems: true, wishlistItems: true, reviews: true },
           },
@@ -72,6 +74,23 @@ export async function POST(request: Request) {
       ? [{ url: body.imageUrl, altText: body.name }]
       : [];
 
+    const baseSpecs =
+      body.specifications && typeof body.specifications === 'object' && !Array.isArray(body.specifications)
+        ? { ...body.specifications }
+        : {};
+    const colorCfg = normalizeProductColorConfig(
+      body.colorConfig ? { colorConfig: body.colorConfig } : baseSpecs,
+      body.colorOptions
+    );
+    baseSpecs.colorConfig = colorCfg;
+
+    const derivedColors =
+      colorCfg.mode === 'SINGLE' && colorCfg.singleColorName?.trim()
+        ? [colorCfg.singleColorName.trim()]
+        : colorCfg.mode === 'MULTICOLOUR'
+        ? [colorCfg.multicolourLabel?.trim() || 'Multicolour']
+        : [];
+
     const created = await db.product.create({
       data: {
         sku,
@@ -94,15 +113,29 @@ export async function POST(request: Request) {
         dimensions: body.dimensions || '120 x 85 x 65 mm',
         materialName: body.materialName || 'PLA',
         allowedMaterials: Array.isArray(body.allowedMaterials) ? body.allowedMaterials : [body.materialName || 'PLA'],
-        colorOptions: Array.isArray(body.colorOptions) ? body.colorOptions : ['Matte Black', 'Signal White'],
-        specifications: body.specifications || null,
+        colorOptions: derivedColors,
+        specifications: baseSpecs,
         relatedProductIds: Array.isArray(body.relatedProductIds) ? body.relatedProductIds : [],
         imageUrl: body.imageUrl || images[0]?.url || null,
         images,
+        ...(body.stlFileUrl
+          ? {
+              versions: {
+                create: {
+                  version: '1.0',
+                  revision: 1,
+                  changeLog: 'Initial website listing CAD model',
+                  stlFileUrl: body.stlFileUrl,
+                  active: true,
+                },
+              },
+            }
+          : {}),
       },
       include: {
         categoryRef: true,
         variants: true,
+        versions: true,
       },
     });
 
