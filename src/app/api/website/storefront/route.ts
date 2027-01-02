@@ -11,9 +11,15 @@ const DEFAULT_STOREFRONT_CONFIG = {
   freeShippingThreshold: 1499,
   standardShippingFee: 149,
   priorityShippingExtra: 200,
-  seoDefaultTitle: 'PrintX Studio | Custom 3D Printing & Store',
+  seoDefaultTitle: 'Layers 3D | Custom 3D Printing & Store',
   seoDefaultDescription: 'Precision custom 3D printing, industrial prototypes, and ready-made prints.',
   announcementText: '',
+  footerTagline: 'Bespoke 3D printed products, functional engineering components, and rapid on-demand additive manufacturing.',
+  footerAddress: 'Coimbatore North, Coimbatore, Tamilnadu - 641027',
+  footerEmail: 'printxo.studio@gmail.com',
+  footerPhone: '+91 87784 41324',
+  footerLegalNote: 'Stripe, UPI & Cards accepted • Made in India',
+  footerCopyrightName: 'Layers 3D',
 };
 
 export async function GET() {

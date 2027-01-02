@@ -22,6 +22,12 @@ export default function WebsiteStorefrontPage() {
     seoDefaultTitle: '',
     seoDefaultDescription: '',
     announcementText: '',
+    footerTagline: 'Bespoke 3D printed products, functional engineering components, and rapid on-demand additive manufacturing.',
+    footerAddress: 'Coimbatore North, Coimbatore, Tamilnadu - 641027',
+    footerEmail: 'printxo.studio@gmail.com',
+    footerPhone: '+91 87784 41324',
+    footerLegalNote: 'Stripe, UPI & Cards accepted • Made in India',
+    footerCopyrightName: 'Layers 3D',
   });
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
@@ -226,6 +232,30 @@ export default function WebsiteStorefrontPage() {
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label">Default SEO Description</label>
             <input className="form-control" value={config.seoDefaultDescription || ''} onChange={(e) => setConfig({ ...config, seoDefaultDescription: e.target.value })} />
+          </div>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Footer Brand Tagline</label>
+            <input className="form-control" value={config.footerTagline || ''} onChange={(e) => setConfig({ ...config, footerTagline: e.target.value })} />
+          </div>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Footer Studio Address</label>
+            <input className="form-control" value={config.footerAddress || ''} onChange={(e) => setConfig({ ...config, footerAddress: e.target.value })} />
+          </div>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Footer Contact Email</label>
+            <input className="form-control" value={config.footerEmail || ''} onChange={(e) => setConfig({ ...config, footerEmail: e.target.value })} />
+          </div>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Footer Contact Phone</label>
+            <input className="form-control" value={config.footerPhone || ''} onChange={(e) => setConfig({ ...config, footerPhone: e.target.value })} />
+          </div>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Footer Payment / Origin Note</label>
+            <input className="form-control" value={config.footerLegalNote || ''} onChange={(e) => setConfig({ ...config, footerLegalNote: e.target.value })} />
+          </div>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Footer Copyright Brand Name</label>
+            <input className="form-control" value={config.footerCopyrightName || 'Layers 3D'} onChange={(e) => setConfig({ ...config, footerCopyrightName: e.target.value })} />
           </div>
         </div>
       </form>
