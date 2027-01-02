@@ -1,4 +1,4 @@
-import { db } from './db';
+import { db, withDbRetry, cachedServerRead, invalidateServerCache } from './db';
 import { COMPANY_DETAILS, DEFAULT_PRICING_CONFIG } from './constants';
 import { DEFAULT_APPEARANCE } from './theme-colors';
 import { DEFAULT_DASHBOARD_APPS, type DashboardAppShortcut } from './dashboard-apps';
@@ -133,16 +133,20 @@ const SETTINGS_KEY = 'PRINTXO_SYSTEM_CONFIG';
 
 export async function getSystemSettings(): Promise<SystemSettings> {
   try {
-    const record = await db.setting.findUnique({
-      where: { key: SETTINGS_KEY },
+    return await cachedServerRead('bos:system-settings:v1', 20_000, async () => {
+      const record = await withDbRetry(() =>
+        db.setting.findUnique({
+          where: { key: SETTINGS_KEY },
+        })
+      );
+
+      if (!record || !record.value) {
+        return DEFAULT_SETTINGS;
+      }
+
+      const parsed = JSON.parse(record.value);
+      return { ...DEFAULT_SETTINGS, ...parsed };
     });
-
-    if (!record || !record.value) {
-      return DEFAULT_SETTINGS;
-    }
-
-    const parsed = JSON.parse(record.value);
-    return { ...DEFAULT_SETTINGS, ...parsed };
   } catch (error) {
     console.error('Error reading system settings:', error);
     return DEFAULT_SETTINGS;
@@ -154,19 +158,23 @@ export async function saveSystemSettings(settings: Partial<SystemSettings>): Pro
     const current = await getSystemSettings();
     const updated = { ...current, ...settings };
 
-    await db.setting.upsert({
-      where: { key: SETTINGS_KEY },
-      create: {
-        key: SETTINGS_KEY,
-        value: JSON.stringify(updated),
-        category: 'GENERAL',
-        description: 'PRINTXO Master System Settings including GST Mode and Costing Constants',
-      },
-      update: {
-        value: JSON.stringify(updated),
-      },
-    });
+    await withDbRetry(() =>
+      db.setting.upsert({
+        where: { key: SETTINGS_KEY },
+        create: {
+          key: SETTINGS_KEY,
+          value: JSON.stringify(updated),
+          category: 'GENERAL',
+          description: 'PRINTXO Master System Settings including GST Mode and Costing Constants',
+        },
+        update: {
+          value: JSON.stringify(updated),
+        },
+      })
+    );
 
+    invalidateServerCache('bos:system-settings');
+    invalidateServerCache('bos:dashboard');
     return updated;
   } catch (error) {
     console.error('Error saving system settings:', error);

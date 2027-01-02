@@ -35,8 +35,14 @@ export function DashboardLiveClient({ initialData }: { initialData: DashboardPay
         return;
       }
       const next: DashboardPayload = await res.json();
-      setData(next);
-      setSyncError(null);
+      setData((prev) => {
+        if (next.dbError && !prev.dbError && prev.kpis.totalOrders > 0) {
+          setSyncError('Transient DB hiccup — keeping last synced data');
+          return prev;
+        }
+        setSyncError(null);
+        return next;
+      });
     } catch {
       setSyncError('Connection issue — showing last synced data');
     } finally {
@@ -44,9 +50,9 @@ export function DashboardLiveClient({ initialData }: { initialData: DashboardPay
     }
   }, []);
 
-  // Poll every 10s while visible + instant refresh on any mutation event or cross-tab update
+  // Poll every 30s while visible + instant refresh on any mutation event or cross-tab update
   useLiveRefresh(() => fetchLiveDashboard(false), {
-    intervalMs: 10000,
+    intervalMs: 30000,
     refreshOnFocus: true,
   });
 

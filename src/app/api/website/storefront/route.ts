@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { db, withDbRetry } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,16 +24,18 @@ const DEFAULT_STOREFRONT_CONFIG = {
 
 export async function GET() {
   try {
-    const [coupons, banners, enquiries, configRow, alertsRow] = await Promise.all([
-      db.coupon.findMany({ orderBy: { code: 'asc' } }),
-      db.websiteBanner.findMany({ orderBy: [{ displayOrder: 'asc' }, { createdAt: 'desc' }] }),
-      db.websiteEnquiry.findMany({
-        orderBy: { createdAt: 'desc' },
-        include: { customer: { select: { id: true, name: true, customerCode: true } } },
-      }),
-      db.setting.findUnique({ where: { key: 'WEBSITE_STOREFRONT_CONFIG' } }),
-      db.setting.findUnique({ where: { key: 'WEBSITE_LIVE_ALERTS' } }),
-    ]);
+    const [coupons, banners, enquiries, configRow, alertsRow] = await withDbRetry(() =>
+      Promise.all([
+        db.coupon.findMany({ orderBy: { code: 'asc' } }),
+        db.websiteBanner.findMany({ orderBy: [{ displayOrder: 'asc' }, { createdAt: 'desc' }] }),
+        db.websiteEnquiry.findMany({
+          orderBy: { createdAt: 'desc' },
+          include: { customer: { select: { id: true, name: true, customerCode: true } } },
+        }),
+        db.setting.findUnique({ where: { key: 'WEBSITE_STOREFRONT_CONFIG' } }),
+        db.setting.findUnique({ where: { key: 'WEBSITE_LIVE_ALERTS' } }),
+      ])
+    );
 
     let config = { ...DEFAULT_STOREFRONT_CONFIG };
     if (configRow?.value) {

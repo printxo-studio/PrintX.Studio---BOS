@@ -1,4 +1,4 @@
-import { db } from '@/lib/db';
+import { db, withDbRetry, cachedServerRead } from '@/lib/db';
 import { getSystemSettings } from '@/lib/settings';
 import { syncOperationalNotifications } from '@/lib/notifications';
 import {
@@ -73,46 +73,116 @@ export async function getDashboardData(): Promise<DashboardPayload> {
   let currencySymbol = '₹';
 
   try {
-    // Sync live alerts first so Active Farm Alerts always reflect real DB state
-    await syncOperationalNotifications(false);
+    // Sync alerts non-blocking so dashboard response never stalls behind 10 extra queries
+    void syncOperationalNotifications(false).catch(() => {});
 
-    const results = await Promise.all([
-      db.order.findMany({
-        include: { customer: true },
-        orderBy: { orderDate: 'desc' },
-      }),
-      db.printer.findMany({
-        orderBy: { printerCode: 'asc' },
-      }),
-      db.printJob.findMany({
-        include: { printer: true, product: true, order: true },
-        orderBy: { createdAt: 'desc' },
-      }),
-      db.filamentSpool.findMany(),
-      db.qualityInspection.findMany(),
-      db.invoice.findMany({
-        orderBy: { invoiceDate: 'asc' },
-      }),
-      db.expense.findMany({
-        orderBy: { expenseDate: 'asc' },
-      }),
-      db.quote.findMany(),
-      db.payment.findMany(),
-      db.task.findMany({
-        where: { status: { not: 'DONE' } },
-        orderBy: { dueDate: 'asc' },
-        take: 6,
-      }),
-      db.notification.findMany({
-        where: { isRead: false },
-        orderBy: { createdAt: 'desc' },
-        take: 8,
-      }),
-      db.notification.count({
-        where: { isRead: false },
-      }),
-      getSystemSettings(),
-    ]);
+    const results = await cachedServerRead('bos:dashboard:queries:v1', 8_000, () =>
+      withDbRetry(() =>
+        Promise.all([
+          db.order.findMany({
+            select: {
+              id: true,
+              orderNumber: true,
+              orderDate: true,
+              dueDate: true,
+              totalAmount: true,
+              paymentStatus: true,
+              overallStatus: true,
+              customer: { select: { name: true } },
+            },
+            orderBy: { orderDate: 'desc' },
+          }),
+          db.printer.findMany({
+            select: {
+              id: true,
+              printerCode: true,
+              name: true,
+              status: true,
+              nozzleSize: true,
+              location: true,
+              totalPrintHours: true,
+              successfulJobs: true,
+            },
+            orderBy: { printerCode: 'asc' },
+          }),
+          db.printJob.findMany({
+            select: {
+              id: true,
+              jobCode: true,
+              status: true,
+              startedAt: true,
+              estimatedTimeHours: true,
+              createdAt: true,
+              printer: { select: { name: true } },
+              product: { select: { name: true } },
+              order: { select: { orderNumber: true } },
+            },
+            orderBy: { createdAt: 'desc' },
+          }),
+          db.filamentSpool.findMany({
+            select: {
+              id: true,
+              status: true,
+              currentWeightG: true,
+              reorderLevelG: true,
+            },
+          }),
+          db.qualityInspection.findMany({
+            select: { result: true },
+          }),
+          db.invoice.findMany({
+            select: {
+              status: true,
+              grandTotal: true,
+              amountPaid: true,
+              balanceDue: true,
+              invoiceDate: true,
+            },
+            orderBy: { invoiceDate: 'asc' },
+          }),
+          db.expense.findMany({
+            select: {
+              amount: true,
+              expenseDate: true,
+            },
+            orderBy: { expenseDate: 'asc' },
+          }),
+          db.quote.findMany({
+            select: {
+              status: true,
+              grandTotal: true,
+            },
+          }),
+          db.payment.findMany({
+            select: {
+              status: true,
+              amount: true,
+            },
+          }),
+          db.task.findMany({
+            where: { status: { not: 'DONE' } },
+            select: {
+              id: true,
+              title: true,
+              status: true,
+              priority: true,
+              dueDate: true,
+            },
+            orderBy: { dueDate: 'asc' },
+            take: 6,
+          }),
+          db.notification.findMany({
+            where: { isRead: false },
+            orderBy: { createdAt: 'desc' },
+            take: 8,
+          }),
+          db.notification.count({
+            where: { isRead: false },
+          }),
+          getSystemSettings(),
+        ])
+      )
+    );
 
     allOrders = results[0];
     printers = results[1];

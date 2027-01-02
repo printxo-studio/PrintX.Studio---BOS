@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { db, withDbRetry } from '@/lib/db';
 import { syncOperationalNotifications } from '@/lib/notifications';
 
 export const dynamic = 'force-dynamic';
@@ -12,18 +12,24 @@ export async function GET(request: Request) {
     const limitParam = parseInt(searchParams.get('limit') || '25', 10);
     const limit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 100) : 25;
 
-    // Synchronize live operational alerts before returning
-    await syncOperationalNotifications(forceSync);
+    // Synchronize live operational alerts before returning (throttled every 60s)
+    if (forceSync) {
+      await syncOperationalNotifications(true);
+    } else {
+      void syncOperationalNotifications(false).catch(() => {});
+    }
 
-    const [notifications, unreadCount, totalCount] = await Promise.all([
-      db.notification.findMany({
-        where: unreadOnly ? { isRead: false } : undefined,
-        orderBy: [{ isRead: 'asc' }, { createdAt: 'desc' }],
-        take: limit,
-      }),
-      db.notification.count({ where: { isRead: false } }),
-      db.notification.count(),
-    ]);
+    const [notifications, unreadCount, totalCount] = await withDbRetry(() =>
+      Promise.all([
+        db.notification.findMany({
+          where: unreadOnly ? { isRead: false } : undefined,
+          orderBy: [{ isRead: 'asc' }, { createdAt: 'desc' }],
+          take: limit,
+        }),
+        db.notification.count({ where: { isRead: false } }),
+        db.notification.count(),
+      ])
+    );
 
     return NextResponse.json(
       {

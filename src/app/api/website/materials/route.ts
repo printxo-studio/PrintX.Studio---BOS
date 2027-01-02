@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { db, withDbRetry } from '@/lib/db';
 import { ensureWebsiteDefaults } from '@/lib/website-seed';
 
 export const dynamic = 'force-dynamic';
@@ -7,32 +7,34 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     await ensureWebsiteDefaults();
-    const [materials, colors, links, bosMaterials, spools, stockRow] = await Promise.all([
-      db.websiteMaterial.findMany({
-        orderBy: [{ displayOrder: 'asc' }, { name: 'asc' }],
-        include: {
-          colorLinks: {
-            include: { color: true },
+    const [materials, colors, links, bosMaterials, spools, stockRow] = await withDbRetry(() =>
+      Promise.all([
+        db.websiteMaterial.findMany({
+          orderBy: [{ displayOrder: 'asc' }, { name: 'asc' }],
+          include: {
+            colorLinks: {
+              include: { color: true },
+            },
           },
-        },
-      }),
-      db.websiteColor.findMany({
-        orderBy: [{ displayOrder: 'asc' }, { name: 'asc' }],
-        include: {
-          materialLinks: {
-            include: { material: true },
+        }),
+        db.websiteColor.findMany({
+          orderBy: [{ displayOrder: 'asc' }, { name: 'asc' }],
+          include: {
+            materialLinks: {
+              include: { material: true },
+            },
           },
-        },
-      }),
-      db.websiteColorMaterial.findMany({
-        include: { material: true, color: true },
-      }),
-      db.material.findMany({ orderBy: { code: 'asc' } }),
-      db.filamentSpool.findMany({
-        select: { id: true, material: true, color: true, colorHex: true, currentWeightG: true, status: true },
-      }),
-      db.setting.findUnique({ where: { key: 'CUSTOM_COLOR_STOCK_MAP' } }),
-    ]);
+        }),
+        db.websiteColorMaterial.findMany({
+          include: { material: true, color: true },
+        }),
+        db.material.findMany({ orderBy: { code: 'asc' } }),
+        db.filamentSpool.findMany({
+          select: { id: true, material: true, color: true, colorHex: true, currentWeightG: true, status: true },
+        }),
+        db.setting.findUnique({ where: { key: 'CUSTOM_COLOR_STOCK_MAP' } }),
+      ])
+    );
 
     let customColorStock: Record<string, 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK'> = {};
     if (stockRow?.value) {

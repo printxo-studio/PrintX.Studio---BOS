@@ -1,11 +1,11 @@
-import { db } from '@/lib/db';
+import { db, withDbRetry } from '@/lib/db';
 
 const globalForNotifSync = globalThis as unknown as {
   lastNotifSyncAt?: number;
   notifSyncPromise?: Promise<void> | null;
 };
 
-const SYNC_THROTTLE_MS = 8000;
+const SYNC_THROTTLE_MS = 60_000;
 
 export async function createNotificationSafe(input: {
   type: string;
@@ -17,33 +17,39 @@ export async function createNotificationSafe(input: {
 }): Promise<void> {
   try {
     if (input.deduplicateUnread && input.entityType && input.entityId) {
-      const existing = await db.notification.findFirst({
-        where: {
-          type: input.type,
-          entityType: input.entityType,
-          entityId: input.entityId,
-          isRead: false,
-        },
-        select: { id: true },
-      });
+      const existing = await withDbRetry(() =>
+        db.notification.findFirst({
+          where: {
+            type: input.type,
+            entityType: input.entityType,
+            entityId: input.entityId,
+            isRead: false,
+          },
+          select: { id: true },
+        })
+      );
       if (existing) {
-        await db.notification.update({
-          where: { id: existing.id },
-          data: { title: input.title, message: input.message },
-        });
+        await withDbRetry(() =>
+          db.notification.update({
+            where: { id: existing.id },
+            data: { title: input.title, message: input.message },
+          })
+        );
         return;
       }
     }
 
-    await db.notification.create({
-      data: {
-        type: input.type,
-        title: input.title,
-        message: input.message,
-        entityType: input.entityType ?? null,
-        entityId: input.entityId ?? null,
-      },
-    });
+    await withDbRetry(() =>
+      db.notification.create({
+        data: {
+          type: input.type,
+          title: input.title,
+          message: input.message,
+          entityType: input.entityType ?? null,
+          entityId: input.entityId ?? null,
+        },
+      })
+    );
   } catch (err) {
     console.error('Notification write failed:', err);
   }

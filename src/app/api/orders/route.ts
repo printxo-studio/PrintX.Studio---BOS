@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { db, withDbRetry, invalidateServerCache } from '@/lib/db';
 import { generateGeminiInvoiceForOrder } from '@/lib/gemini';
 import { safeFloat, safeInt, safeDate, nextSequentialCode, handlePrismaError } from '@/lib/api-helpers';
 import { createNotificationSafe, invalidateNotificationSyncCache } from '@/lib/notifications';
@@ -8,18 +8,20 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const orders = await db.order.findMany({
-      orderBy: { orderDate: 'desc' },
-      include: {
-        customer: true,
-        items: {
-          include: { product: true },
+    const orders = await withDbRetry(() =>
+      db.order.findMany({
+        orderBy: { orderDate: 'desc' },
+        include: {
+          customer: true,
+          items: {
+            include: { product: true },
+          },
+          printJobs: true,
+          invoices: true,
+          shipments: true,
         },
-        printJobs: true,
-        invoices: true,
-        shipments: true,
-      },
-    });
+      })
+    );
     return NextResponse.json(orders);
   } catch (error) {
     return handlePrismaError(error, 'Failed to fetch orders');
@@ -153,6 +155,7 @@ export async function POST(request: Request) {
     }
 
     invalidateNotificationSyncCache();
+    invalidateServerCache('bos:dashboard');
     return NextResponse.json({ ...newOrder, invoice: generatedInvoice }, { status: 201 });
   } catch (error) {
     return handlePrismaError(error, 'Failed to create order');

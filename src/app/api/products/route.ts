@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { db, withDbRetry } from '@/lib/db';
 import { normalizeProductColorConfig, ProductColorConfig } from '@/lib/bambu-colors';
 
 export const dynamic = 'force-dynamic';
@@ -37,20 +37,22 @@ function buildColorPayload(body: any, existingSpecs: any = null) {
 
 export async function GET() {
   try {
-    const products = await db.product.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: {
-        versions: {
-          orderBy: { createdAt: 'desc' },
+    const products = await withDbRetry(() =>
+      db.product.findMany({
+        orderBy: { createdAt: 'desc' },
+        include: {
+          versions: {
+            orderBy: { createdAt: 'desc' },
+          },
+          designFiles: {
+            orderBy: { createdAt: 'desc' },
+          },
+          _count: {
+            select: { orderItems: true, printJobs: true, inspections: true },
+          },
         },
-        designFiles: {
-          orderBy: { createdAt: 'desc' },
-        },
-        _count: {
-          select: { orderItems: true, printJobs: true, inspections: true },
-        },
-      },
-    });
+      })
+    );
     return NextResponse.json(products);
   } catch (error) {
     console.error('Products fetch error:', error);
