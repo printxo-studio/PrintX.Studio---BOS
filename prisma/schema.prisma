@@ -203,6 +203,9 @@ model Order {
   complaints        Complaint[]
   tasks             Task[]
   customRequests    CustomPrintRequest[]
+  payments          Payment[]
+  paymentEvents     PaymentEvent[]
+  paymentRefunds    PaymentRefund[]
 }
 
 model OrderItem {
@@ -747,19 +750,74 @@ model InvoiceItem {
 }
 
 model Payment {
-  id            String    @id @default(cuid())
-  paymentCode   String    @unique // e.g. PAY-2026-0001
-  invoiceId     String?
-  invoice       Invoice?  @relation(fields: [invoiceId], references: [id])
-  customerId    String
-  customer      Customer  @relation(fields: [customerId], references: [id])
-  amount        Float
-  paymentDate   DateTime  @default(now())
-  paymentMethod String    @default("UPI") // UPI, BANK_TRANSFER, CASH, CARD, RAZORPAY, OTHER
-  referenceNumber String? // UTR / Transaction ID
-  status        String    @default("CONFIRMED") // PENDING, CONFIRMED, FAILED, REFUNDED
-  notes         String?
-  createdAt     DateTime  @default(now())
+  id               String          @id @default(cuid())
+  paymentCode      String          @unique // e.g. PAY-2026-0001
+  invoiceId        String?
+  invoice          Invoice?        @relation(fields: [invoiceId], references: [id])
+  orderId          String?
+  order            Order?          @relation(fields: [orderId], references: [id])
+  customerId       String
+  customer         Customer        @relation(fields: [customerId], references: [id])
+  amount           Float
+  currency         String          @default("INR")
+  paymentDate      DateTime        @default(now())
+  paymentMethod    String          @default("UPI") // UPI, CARD, NETBANKING, WALLET, BANK_TRANSFER, CASH, RAZORPAY, COD, OTHER
+  methodDetail     String?         // e.g. "UPI • gpay" or "CARD • VISA •••• 1111" (masked only)
+  referenceNumber  String?         // UTR / Bank Ref / Gateway RRN / TXN ID
+  gateway          String?         // RAZORPAY, COD, MANUAL
+  gatewayOrderId   String?         // e.g. order_...
+  gatewayPaymentId String?         @unique // e.g. pay_...
+  gatewaySignature String?         // HMAC SHA-256 verification signature
+  gatewayFee       Float           @default(0)
+  gatewayTax       Float           @default(0)
+  settlementStatus String          @default("PENDING") // NOT_APPLICABLE, PENDING, SETTLED, FAILED
+  refundStatus     String          @default("NONE") // NONE, PARTIAL_PENDING, PARTIAL, PENDING, REFUNDED, FAILED
+  refundedAmount   Float           @default(0)
+  lifecycleStatus  String          @default("CONFIRMED") // CREATED, INITIATED, PENDING, AUTHORIZED, CAPTURED, SUCCESSFUL, FAILED, CANCELLED, EXPIRED, PARTIALLY_REFUNDED, REFUNDED
+  verifiedAt       DateTime?
+  status           String          @default("CONFIRMED") // PENDING, CONFIRMED, FAILED, REFUNDED
+  notes            String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @default(now()) @updatedAt
+
+  events           PaymentEvent[]
+  refunds          PaymentRefund[]
+}
+
+model PaymentEvent {
+  id               String   @id @default(cuid())
+  paymentId        String?
+  payment          Payment? @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  orderId          String?
+  order            Order?   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  gateway          String   @default("RAZORPAY")
+  eventType        String   // ORDER_CREATED, CHECKOUT_INITIATED, VERIFY_SUCCESS, WEBHOOK_CAPTURED, WEBHOOK_FAILED, RECONCILE_CAPTURED, REFUND_INITIATED, REFUND_PROCESSED, REFUND_FAILED
+  gatewayEventId   String?  @unique // Webhook x-razorpay-event-id for idempotency
+  gatewayOrderId   String?
+  gatewayPaymentId String?
+  status           String
+  amount           Float?
+  payloadSummary   String?
+  createdAt        DateTime @default(now())
+}
+
+model PaymentRefund {
+  id              String    @id @default(cuid())
+  refundCode      String    @unique // e.g. REF-2027-0001
+  paymentId       String
+  payment         Payment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  orderId         String?
+  order           Order?    @relation(fields: [orderId], references: [id])
+  gateway         String    @default("RAZORPAY")
+  gatewayRefundId String?   @unique // e.g. rfnd_...
+  amount          Float
+  currency        String    @default("INR")
+  reason          String?
+  status          String    @default("PENDING") // PENDING, PROCESSED, FAILED
+  initiatedBy     String?
+  processedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
 }
 
 model Expense {

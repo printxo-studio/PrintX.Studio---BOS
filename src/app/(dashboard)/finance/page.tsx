@@ -18,6 +18,10 @@ import {
   Receipt,
   Edit2,
   Trash2,
+  Eye,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
 } from 'lucide-react';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -39,6 +43,9 @@ export default function FinanceHubPage() {
   const [activeTab, setActiveTab] = useState<'invoices' | 'payments' | 'expenses'>('invoices');
   const [dateRange, setDateRange] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState('ALL');
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState('ALL');
+  const [paymentMinAmount, setPaymentMinAmount] = useState('');
   const [expenseCategoryFilter, setExpenseCategoryFilter] = useState('ALL');
 
   // Modals
@@ -46,6 +53,12 @@ export default function FinanceHubPage() {
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
   const [isEditInvoiceOpen, setIsEditInvoiceOpen] = useState(false);
   const [isEditExpenseOpen, setIsEditExpenseOpen] = useState(false);
+  const [selectedPayment, setSelectedPayment] = useState<any | null>(null);
+  const [reconcilingPaymentId, setReconcilingPaymentId] = useState<string | null>(null);
+  const [refundAmount, setRefundAmount] = useState('');
+  const [refundReason, setRefundReason] = useState('');
+  const [issuingRefund, setIssuingRefund] = useState(false);
+  const [paymentActionMsg, setPaymentActionMsg] = useState<string | null>(null);
 
   // Form states
   const [paymentForm, setPaymentForm] = useState({
@@ -118,7 +131,16 @@ export default function FinanceHubPage() {
     .filter((inv) => inv.status !== 'CANCELLED')
     .reduce((sum, inv) => sum + inv.grandTotal, 0);
 
-  const totalCollected = payments.reduce((sum, p) => sum + p.amount, 0);
+  const totalCollected = payments
+    .filter((p) => p.status === 'CONFIRMED' || p.status === 'REFUNDED')
+    .reduce((sum, p) => sum + Math.max(0, Number(p.amount || 0) - Number(p.refundedAmount || 0)), 0);
+
+  const successfulPaymentsCount = payments.filter((p) => p.status === 'CONFIRMED').length;
+  const pendingPaymentsCount = payments.filter((p) => p.status === 'PENDING').length;
+  const failedPaymentsCount = payments.filter((p) => p.status === 'FAILED').length;
+  const refundedPaymentsCount = payments.filter(
+    (p) => p.status === 'REFUNDED' || p.refundStatus === 'PARTIAL' || p.refundStatus === 'REFUNDED'
+  ).length;
   const totalReceivables = invoices
     .filter((inv) => inv.status === 'ISSUED' || inv.status === 'PARTIALLY_PAID')
     .reduce((sum, inv) => sum + inv.balanceDue, 0);
@@ -425,14 +447,91 @@ export default function FinanceHubPage() {
     },
   ];
 
+  const handleReconcilePayment = async (payment: any) => {
+    setReconcilingPaymentId(payment.id);
+    setPaymentActionMsg(null);
+    try {
+      const res = await fetch(`/api/finance/payments/${payment.id}/reconcile`, {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPaymentActionMsg(data.error || 'Could not sync with gateway');
+      } else {
+        setPaymentActionMsg(
+          data.synced
+            ? `Synced latest status (${data.payment?.lifecycleStatus || data.payment?.status}) from Razorpay.`
+            : data.message || 'Checked gateway — no newer updates.'
+        );
+        const listRes = await fetch('/api/finance/payments', { cache: 'no-store' });
+        if (listRes.ok) {
+          const all = await listRes.json();
+          setPayments(all);
+          const fresh = all.find((x: any) => x.id === payment.id);
+          if (fresh) setSelectedPayment(fresh);
+        }
+      }
+    } catch {
+      setPaymentActionMsg('Network error syncing gateway status.');
+    } finally {
+      setReconcilingPaymentId(null);
+    }
+  };
+
+  const handleIssueRefund = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedPayment) return;
+    setIssuingRefund(true);
+    setPaymentActionMsg(null);
+    try {
+      const res = await fetch(`/api/finance/payments/${selectedPayment.id}/refund`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: Number(refundAmount),
+          reason: refundReason || 'Admin refund',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPaymentActionMsg(data.error || 'Refund failed');
+      } else {
+        setPaymentActionMsg(`Refund ${data.refundRecord?.refundCode || ''} processed.`);
+        setRefundAmount('');
+        setRefundReason('');
+        await loadData();
+        const listRes = await fetch('/api/finance/payments', { cache: 'no-store' });
+        if (listRes.ok) {
+          const all = await listRes.json();
+          setPayments(all);
+          const fresh = all.find((x: any) => x.id === selectedPayment.id);
+          if (fresh) setSelectedPayment(fresh);
+        }
+      }
+    } catch {
+      setPaymentActionMsg('Network error initiating refund.');
+    } finally {
+      setIssuingRefund(false);
+    }
+  };
+
   // Payment Columns
   const paymentColumns: Column<any>[] = [
     {
       key: 'paymentCode',
-      header: 'Receipt #',
-      render: (item) => <span style={{ fontWeight: 700, fontFamily: 'monospace' }}>{item.paymentCode}</span>,
+      header: 'Payment / Order',
+      render: (item) => (
+        <div>
+          <span style={{ fontWeight: 700, fontFamily: 'monospace' }}>{item.paymentCode}</span>
+          {(item.order?.orderNumber || item.invoice?.invoiceNumber) && (
+            <div style={{ fontSize: 10.5, fontFamily: 'monospace', color: 'var(--accent-red)' }}>
+              {item.order?.orderNumber || item.invoice?.invoiceNumber}
+            </div>
+          )}
+        </div>
+      ),
       sortable: true,
-      width: '130px',
+      width: '150px',
     },
     {
       key: 'customer',
@@ -440,8 +539,8 @@ export default function FinanceHubPage() {
       render: (item) => (
         <div>
           <div style={{ fontWeight: 600 }}>{item.customer?.name}</div>
-          {item.customer?.company && (
-            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{item.customer.company}</div>
+          {item.customer?.email && (
+            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{item.customer.email}</div>
           )}
         </div>
       ),
@@ -449,22 +548,36 @@ export default function FinanceHubPage() {
     },
     {
       key: 'paymentDate',
-      header: 'Payment Date',
-      render: (item) => new Date(item.paymentDate).toLocaleDateString(),
+      header: 'Timestamp',
+      render: (item) => (
+        <div style={{ fontSize: 11.5 }}>
+          <div>{new Date(item.paymentDate).toLocaleDateString()}</div>
+          <div style={{ color: 'var(--text-muted)', fontSize: 10.5 }}>
+            {new Date(item.paymentDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </div>
+        </div>
+      ),
       sortable: true,
-      width: '120px',
+      width: '115px',
     },
     {
       key: 'paymentMethod',
-      header: 'Method & Ref',
+      header: 'Gateway, Method & Ref',
       render: (item) => (
         <div style={{ fontSize: 12 }}>
-          <span className="badge badge-neutral" style={{ fontSize: 10 }}>
-            {item.paymentMethod}
-          </span>
-          {item.referenceNumber && (
-            <div style={{ fontSize: 10.5, fontFamily: 'monospace', color: 'var(--text-muted)', marginTop: 2 }}>
-              {item.referenceNumber}
+          <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span className="badge badge-neutral" style={{ fontSize: 10 }}>
+              {item.gateway || 'MANUAL'} • {item.paymentMethod}
+            </span>
+          </div>
+          {item.methodDetail && (
+            <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+              {item.methodDetail}
+            </div>
+          )}
+          {(item.gatewayPaymentId || item.referenceNumber) && (
+            <div style={{ fontSize: 10.5, fontFamily: 'monospace', color: 'var(--text-muted)', marginTop: 1 }}>
+              {item.gatewayPaymentId || item.referenceNumber}
             </div>
           )}
         </div>
@@ -473,26 +586,69 @@ export default function FinanceHubPage() {
     },
     {
       key: 'amount',
-      header: 'Amount Paid',
+      header: 'Amount',
       render: (item) => (
-        <div style={{ fontWeight: 700, fontFamily: 'monospace', color: 'var(--status-success)', fontSize: 13 }}>
-          {formatCurrency(item.amount)}
+        <div>
+          <div
+            style={{
+              fontWeight: 700,
+              fontFamily: 'monospace',
+              color:
+                item.status === 'FAILED'
+                  ? 'var(--status-danger)'
+                  : item.status === 'PENDING'
+                  ? 'var(--status-warning)'
+                  : 'var(--status-success)',
+              fontSize: 13,
+            }}
+          >
+            {formatCurrency(item.amount)}
+          </div>
+          {Number(item.refundedAmount || 0) > 0 && (
+            <div style={{ fontSize: 10.5, color: 'var(--status-info)' }}>
+              Refunded: {formatCurrency(item.refundedAmount)}
+            </div>
+          )}
         </div>
       ),
       sortable: true,
-      width: '120px',
+      width: '125px',
     },
     {
       key: 'status',
-      header: 'Status',
-      render: (item) => <StatusBadge status={item.status} />,
-      width: '100px',
+      header: 'Status & Settlement',
+      render: (item) => (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <StatusBadge status={item.lifecycleStatus || item.status} />
+          {item.gateway === 'RAZORPAY' && (
+            <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+              Sett: {item.settlementStatus || 'PENDING'}
+            </span>
+          )}
+        </div>
+      ),
+      width: '130px',
     },
     {
       key: 'actions',
       header: 'Action',
       render: (item) => (
         <div style={{ display: 'flex', gap: 6 }}>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedPayment(item);
+              setPaymentActionMsg(null);
+              const maxRem = Math.max(0, Number(item.amount || 0) - Number(item.refundedAmount || 0));
+              setRefundAmount(maxRem > 0 ? String(maxRem) : '');
+              setRefundReason('');
+            }}
+            className="btn btn-secondary btn-sm"
+            style={{ padding: '4px 8px', fontSize: 11 }}
+            title="Inspect transaction history, settlement & refunds"
+          >
+            <Eye size={12} /> Inspect
+          </button>
           <HoldButton
             size="xs"
             holdTime={1100}
@@ -505,7 +661,7 @@ export default function FinanceHubPage() {
           </HoldButton>
         </div>
       ),
-      width: '80px',
+      width: '140px',
     },
   ];
 
@@ -819,6 +975,45 @@ export default function FinanceHubPage() {
               ariaLabel="Filter expenses by category"
             />
           )}
+          {activeTab === 'payments' && (
+            <>
+              <GlideSelect
+                size="sm"
+                value={paymentMethodFilter}
+                onChange={(val) => setPaymentMethodFilter(val)}
+                options={[
+                  { value: 'ALL', label: 'All Methods' },
+                  { value: 'UPI', label: 'UPI / QR' },
+                  { value: 'CARD', label: 'Card (Debit/Credit)' },
+                  { value: 'NETBANKING', label: 'NetBanking' },
+                  { value: 'COD', label: 'Cash on Delivery' },
+                  { value: 'CASH', label: 'Cash' },
+                ]}
+                ariaLabel="Filter payments by method"
+              />
+              <GlideSelect
+                size="sm"
+                value={paymentStatusFilter}
+                onChange={(val) => setPaymentStatusFilter(val)}
+                options={[
+                  { value: 'ALL', label: 'All Payment Status' },
+                  { value: 'CONFIRMED', label: 'Successful / Confirmed' },
+                  { value: 'PENDING', label: 'Pending / Authorized' },
+                  { value: 'FAILED', label: 'Failed / Cancelled' },
+                  { value: 'REFUNDED', label: 'Refunded / Partial' },
+                ]}
+                ariaLabel="Filter payments by status"
+              />
+              <input
+                type="number"
+                placeholder="Min ₹"
+                value={paymentMinAmount}
+                onChange={(e) => setPaymentMinAmount(e.target.value)}
+                className="form-control"
+                style={{ width: 90, height: 32, fontSize: 12, padding: '4px 8px' }}
+              />
+            </>
+          )}
           <GlideSelect
             size="sm"
             value={dateRange}
@@ -845,13 +1040,66 @@ export default function FinanceHubPage() {
       )}
 
       {activeTab === 'payments' && (
-        <DataTable
-          columns={paymentColumns}
-          data={payments.filter((p) => matchesDateRange(p.paymentDate || p.createdAt, dateRange))}
-          searchPlaceholder="Search payments by receipt, reference, customer..."
-          searchKeys={['paymentCode', 'referenceNumber', 'customer']}
-          pageSize={10}
-        />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+              gap: 10,
+            }}
+          >
+            <div className="card" style={{ padding: '12px 14px' }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Total Attempts</div>
+              <div style={{ fontSize: 18, fontWeight: 700 }}>{payments.length}</div>
+            </div>
+            <div className="card" style={{ padding: '12px 14px' }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Successful</div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--status-success)' }}>
+                {successfulPaymentsCount}
+              </div>
+            </div>
+            <div className="card" style={{ padding: '12px 14px' }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Pending / Auth</div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--status-warning)' }}>
+                {pendingPaymentsCount}
+              </div>
+            </div>
+            <div className="card" style={{ padding: '12px 14px' }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Failed / Cancelled</div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--status-danger)' }}>
+                {failedPaymentsCount}
+              </div>
+            </div>
+            <div className="card" style={{ padding: '12px 14px' }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Refunded / Partial</div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--status-info)' }}>
+                {refundedPaymentsCount}
+              </div>
+            </div>
+          </div>
+
+          <DataTable
+            columns={paymentColumns}
+            data={payments.filter((p) => {
+              const matchesDate = matchesDateRange(p.paymentDate || p.createdAt, dateRange);
+              const matchesMethod =
+                paymentMethodFilter === 'ALL' ||
+                (p.paymentMethod || '').toUpperCase() === paymentMethodFilter;
+              const matchesStatus =
+                paymentStatusFilter === 'ALL'
+                  ? true
+                  : paymentStatusFilter === 'REFUNDED'
+                  ? p.status === 'REFUNDED' || p.refundStatus === 'PARTIAL' || p.refundStatus === 'REFUNDED'
+                  : p.status === paymentStatusFilter;
+              const minVal = parseFloat(paymentMinAmount);
+              const matchesMin = Number.isNaN(minVal) || Number(p.amount || 0) >= minVal;
+              return matchesDate && matchesMethod && matchesStatus && matchesMin;
+            })}
+            searchPlaceholder="Search by Payment ID, Order #, Razorpay ID, UTR, Customer..."
+            searchKeys={['paymentCode', 'referenceNumber', 'gatewayPaymentId', 'gatewayOrderId', 'customer', 'order']}
+            pageSize={10}
+          />
+        </div>
       )}
 
       {activeTab === 'expenses' && (
@@ -1256,6 +1504,212 @@ export default function FinanceHubPage() {
             </div>
           </div>
         </form>
+      </Modal>
+
+      {/* PAYMENT INSPECTOR, HISTORY & REFUND MODAL */}
+      <Modal
+        isOpen={Boolean(selectedPayment)}
+        onClose={() => setSelectedPayment(null)}
+        title={selectedPayment ? `Payment Details • ${selectedPayment.paymentCode}` : 'Payment Details'}
+      >
+        {selectedPayment && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {paymentActionMsg && (
+              <div
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 8,
+                  backgroundColor: 'var(--bg-surface-elevated)',
+                  border: '1px solid var(--border-default)',
+                  fontSize: 12,
+                }}
+              >
+                {paymentActionMsg}
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: 12.5 }}>
+              <div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Customer</div>
+                <div style={{ fontWeight: 700 }}>{selectedPayment.customer?.name}</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{selectedPayment.customer?.email}</div>
+              </div>
+              <div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Order / Invoice</div>
+                <div style={{ fontWeight: 700, fontFamily: 'monospace' }}>
+                  {selectedPayment.order?.orderNumber || selectedPayment.invoice?.invoiceNumber || 'Standalone'}
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                  Lifecycle: {selectedPayment.lifecycleStatus || selectedPayment.status}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Amount &amp; Method</div>
+                <div style={{ fontWeight: 700 }}>
+                  {formatCurrency(selectedPayment.amount)} ({selectedPayment.currency || 'INR'})
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                  {selectedPayment.methodDetail || selectedPayment.paymentMethod}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Gateway &amp; Settlement</div>
+                <div style={{ fontWeight: 700 }}>{selectedPayment.gateway || 'MANUAL'}</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                  Settlement: {selectedPayment.settlementStatus || 'PENDING'} • Fee: ₹
+                  {Number(selectedPayment.gatewayFee || 0).toFixed(2)}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Gateway Order / Pay ID</div>
+                <div style={{ fontSize: 11, fontFamily: 'monospace', wordBreak: 'break-all' }}>
+                  {selectedPayment.gatewayOrderId || '—'}
+                </div>
+                <div style={{ fontSize: 11, fontFamily: 'monospace', wordBreak: 'break-all', color: 'var(--text-muted)' }}>
+                  {selectedPayment.gatewayPaymentId || '—'}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Transaction Ref (RRN / UTR)</div>
+                <div style={{ fontSize: 11.5, fontFamily: 'monospace', wordBreak: 'break-all' }}>
+                  {selectedPayment.referenceNumber || '—'}
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                  {new Date(selectedPayment.paymentDate).toLocaleString()}
+                </div>
+              </div>
+            </div>
+
+            {selectedPayment.gateway === 'RAZORPAY' && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  disabled={reconcilingPaymentId === selectedPayment.id}
+                  onClick={() => handleReconcilePayment(selectedPayment)}
+                  className="btn btn-secondary btn-sm"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                >
+                  <RefreshCw size={12} />
+                  {reconcilingPaymentId === selectedPayment.id ? 'Syncing...' : 'Sync Gateway Status'}
+                </button>
+              </div>
+            )}
+
+            {/* Refund History & Issue Refund */}
+            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
+              <div style={{ fontWeight: 700, fontSize: 12.5, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <RotateCcw size={13} color="var(--accent-red)" /> Refunds (
+                {selectedPayment.refundStatus || 'NONE'}) • Refunded:{' '}
+                {formatCurrency(selectedPayment.refundedAmount || 0)}
+              </div>
+
+              {Array.isArray(selectedPayment.refunds) && selectedPayment.refunds.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
+                  {selectedPayment.refunds.map((rf: any) => (
+                    <div
+                      key={rf.id}
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: 6,
+                        backgroundColor: 'var(--bg-surface-elevated)',
+                        fontSize: 11.5,
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                      }}
+                    >
+                      <div>
+                        <strong>{rf.refundCode}</strong> • {formatCurrency(rf.amount)} • {rf.status}
+                        <div style={{ color: 'var(--text-muted)', fontSize: 10.5 }}>
+                          {rf.gatewayRefundId || 'Manual'} {rf.reason ? `• ${rf.reason}` : ''}
+                        </div>
+                      </div>
+                      <span style={{ color: 'var(--text-muted)', fontSize: 10.5 }}>
+                        {new Date(rf.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {(selectedPayment.status === 'CONFIRMED' ||
+                selectedPayment.lifecycleStatus === 'PARTIALLY_REFUNDED') &&
+                Number(selectedPayment.amount || 0) - Number(selectedPayment.refundedAmount || 0) > 0 && (
+                  <form
+                    onSubmit={handleIssueRefund}
+                    style={{ display: 'grid', gridTemplateColumns: '1fr 2fr auto', gap: 8, alignItems: 'center' }}
+                  >
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="1"
+                      max={Number(selectedPayment.amount || 0) - Number(selectedPayment.refundedAmount || 0)}
+                      required
+                      placeholder="Refund ₹"
+                      className="form-control"
+                      value={refundAmount}
+                      onChange={(e) => setRefundAmount(e.target.value)}
+                    />
+                    <input
+                      type="text"
+                      placeholder="Refund reason (optional)"
+                      className="form-control"
+                      value={refundReason}
+                      onChange={(e) => setRefundReason(e.target.value)}
+                    />
+                    <button
+                      type="submit"
+                      disabled={issuingRefund}
+                      className="btn btn-primary btn-sm"
+                    >
+                      {issuingRefund ? 'Refunding...' : 'Issue Refund'}
+                    </button>
+                  </form>
+                )}
+            </div>
+
+            {/* Chronological Payment Event Timeline */}
+            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
+              <div style={{ fontWeight: 700, fontSize: 12.5, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <ShieldCheck size={13} color="var(--status-success)" /> Chronological Payment History
+              </div>
+              {Array.isArray(selectedPayment.events) && selectedPayment.events.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 160, overflowY: 'auto' }}>
+                  {selectedPayment.events.map((ev: any) => (
+                    <div
+                      key={ev.id}
+                      style={{
+                        fontSize: 11,
+                        padding: '6px 8px',
+                        borderRadius: 6,
+                        backgroundColor: 'var(--bg-surface-elevated)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                      }}
+                    >
+                      <div>
+                        <strong>{ev.eventType}</strong> ({ev.status})
+                        {ev.gatewayPaymentId && (
+                          <span style={{ color: 'var(--text-muted)', marginLeft: 6, fontFamily: 'monospace' }}>
+                            {ev.gatewayPaymentId}
+                          </span>
+                        )}
+                      </div>
+                      <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                        {new Date(ev.createdAt).toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                  Initial transaction recorded on {new Date(selectedPayment.createdAt).toLocaleString()}.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );
